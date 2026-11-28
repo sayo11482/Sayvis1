@@ -131,6 +131,6 @@ jobs:
           cp dist/SAYVIS-windows.zip "$ZIP"
           gh release create "$TAG" "$OUT" "$OUT.sha256" "$ZIP" \
             --target "$GITHUB_SHA" \
-            --title "SAYVIS ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
-            --notes "نسخهٔ نصبی SAYVIS ${VERSION} — ساخته‌شده به‌صورت خودکار از کامیت ${GITHUB_SHA::7} روی شاخهٔ ${GITHUB_REF_NAME}. امضای debug؛ برای نصب باید «نصب از منابع ناشناس» فعال باشد." \
+            --title "SAYVIS ${VERSION} — نسخه آزمایشی Android قدیمی (build ${GITHUB_RUN_NUMBER})" \
+            --notes "این APK امضای debug دارد و از پروژهٔ قدیمی Android در کامیت ${GITHUB_SHA::7} روی شاخهٔ ${GITHUB_REF_NAME} به‌صورت خودکار ساخته شده است؛ محصول نهایی یا هستهٔ وب بازسازی‌شده نیست. این workflow ورود Google، نصب روی دستگاه، اتصال بروکر و بی‌نقص بودن را تأیید نمی‌کند. برای نصب احتمالی باید «نصب از منابع ناشناس» فعال باشد." \
             --prerelease

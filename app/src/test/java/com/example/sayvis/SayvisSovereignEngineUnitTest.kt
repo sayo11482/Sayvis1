@@ -1,6 +1,8 @@
 package com.example.sayvis
 
 import com.example.sayvis.ai.AIOrchestrator
+import com.example.sayvis.ai.AiRequestContext
+import com.example.sayvis.ai.LocalCognitiveProvider
 import com.example.sayvis.ai.SovereignEngine
 import com.example.sayvis.settings.AiProviderKind
 import com.example.sayvis.settings.AiSettings
@@ -8,16 +10,19 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * Sovereign Engine Finder — flawless, always-online.
- *
- * Verifies the “find the best engine or build a flawless one” guarantee:
- *  - no key → Sovereign Core
- *  - one key → that provider
- *  - many keys → the best (lowest latency / preference order)
- *  - all probes failing → still Sovereign Core, never offline
- */
+/** Tests provider selection and the explicitly limited local fallback. */
 class SayvisSovereignEngineUnitTest {
+
+    @Test
+    fun `local template response discloses limits and does not assert security status`() = runTest {
+        val response = LocalCognitiveProvider().generateResponse(
+            AiRequestContext(prompt = "امنیت دستگاه", languageFa = true), AiSettings()
+        )
+        assertTrue(response.isOfflineMode)
+        assertTrue(response.text.contains("مبتنی بر الگو"))
+        assertTrue(response.text.contains("بررسی نکرده"))
+        assertFalse(response.text.contains("هیچ نقضی نشان نمی‌دهد"))
+    }
 
     @Test
     fun `no key configured returns sovereign core`() = runTest {
@@ -27,7 +32,7 @@ class SayvisSovereignEngineUnitTest {
     }
 
     @Test
-    fun `single configured key returns that provider even if probe would fail`() = runTest {
+    fun `single successful configured provider is selected`() = runTest {
         val settings = AiSettings(geminiApiKey = "g-key")
         // Fake orchestrator says gemini succeeds
         val best = SovereignEngine.bestKind(settings, FakeSuccessOrchestrator(mapOf(AiProviderKind.GEMINI to true)))
@@ -69,7 +74,7 @@ class SayvisSovereignEngineUnitTest {
     }
 
     @Test
-    fun `all probes failing still returns sovereign core never offline`() = runTest {
+    fun `all probes failing returns limited local fallback`() = runTest {
         val settings = AiSettings(geminiApiKey = "k1", groqApiKey = "k2", openAiApiKey = "k3")
         val fake = FakeSuccessOrchestrator(mapOf(
             AiProviderKind.GEMINI to false,

@@ -92,7 +92,7 @@ fun ArenaAgentScreen(
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            if (busy) "● LIVE" else "● READY",
+                            if (busy) "● SIMULATING" else "● SIMULATION",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Black,
                             color = if (busy) SayvisGreenSuccess else SayvisSilverMuted
@@ -100,7 +100,7 @@ fun ArenaAgentScreen(
                     }
                 }
                 Text(
-                    "مثل Arena AI — با محیط گرافیکی زنده: فایل، ترمینال، پیش‌نمایش",
+                    "فقط شبیه‌سازی: فایل، جست‌وجو و دستور واقعی اجرا یا ساخته نمی‌شود.",
                     fontSize = 10.5.sp,
                     color = SayvisSilverMuted
                 )
@@ -120,7 +120,7 @@ fun ArenaAgentScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     SayvisButton(
-                        label = if (busy) "در حال اجرا..." else "▶ اجرا مثل Arena",
+                        label = if (busy) "در حال شبیه‌سازی..." else "▶ شروع شبیه‌سازی",
                         onClick = { viewModel.runArenaAgent(goal) },
                         busy = busy,
                         enabled = goal.trim().length >= 6,

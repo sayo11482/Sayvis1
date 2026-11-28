@@ -29,7 +29,8 @@ enum class OrderGateReason(val labelFa: String, val labelEn: String) {
     LOT_LIMIT_EXCEEDED("حجم سفارش از سقف مجاز بیشتر است", "Order volume exceeds the configured lot cap"),
     DAILY_LOSS_CAP("سقف زیان روزانه پر شده است", "Daily loss cap reached"),
     INVALID_SYMBOL("نماد نامعتبر است", "Invalid symbol"),
-    BROKER_REJECTED("بروکر سفارش را رد کرد", "Broker rejected the order");
+    BROKER_REJECTED("بروکر سفارش را رد کرد", "Broker rejected the order"),
+    OUTCOME_UNKNOWN("نتیجه سفارش نامشخص است؛ ترمینال را بررسی کنید", "Order outcome unknown; check the terminal");
 
     fun label(isPersian: Boolean) = if (isPersian) labelFa else labelEn
 }
@@ -96,7 +97,10 @@ data class MtOrderRequest(
     val slippagePoints: Int = 20
 )
 
-/** Result of an order attempt. */
+/**
+ * Result of a submission attempt. A remote HTTP success is not proof that the
+ * broker accepted or filled an order; [accepted] only means it was submitted.
+ */
 data class MtOrderResult(
     val accepted: Boolean,
     val ticket: String? = null,
@@ -106,6 +110,13 @@ data class MtOrderResult(
     val simulated: Boolean = false
 ) {
     fun detail(isPersian: Boolean) = if (isPersian) detailFa else detailEn
+
+    val auditOutcome: String get() = when {
+        blockedBy == OrderGateReason.OUTCOME_UNKNOWN -> "OUTCOME_UNKNOWN"
+        !accepted -> "BLOCKED"
+        simulated -> "SIMULATED"
+        else -> "SUBMITTED_UNVERIFIED"
+    }
 }
 
 /** Everything the UI needs to render the gateway panel in one state object. */

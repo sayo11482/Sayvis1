@@ -11,14 +11,10 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Android-Keystore backed secret vault.
- *
- * API keys and broker passwords are never written to disk in clear text: they are
- * encrypted with an AES-256/GCM key that is generated inside, and can only be used
- * inside, the hardware-backed Android Keystore. If the Keystore is unavailable
- * (emulator without secure hardware, corrupted key) the vault degrades to an
- * obfuscated storage mode and reports [isHardwareBacked] as false so the UI can
- * warn the owner honestly instead of pretending to be secure.
+ * Attempts AES-GCM with Android Keystore. If key creation or encryption fails,
+ * storage falls back to a reversible mask, not encryption. Legacy clear values
+ * are accepted by the reader. [isHardwareBacked] indicates the Keystore path was
+ * used; it does not independently verify hardware-backed key protection.
  */
 class SecureVault(context: Context) {
 

@@ -117,6 +117,19 @@ class SayvisLitTradingUnitTest {
         // [ts, o, h, l, close] — the close is the last element.
         assertEquals(4305.45, candles[0][4], 1e-9)
         assertEquals(4299.9, candles[1][4], 1e-9)
+        // Regression: goldSeries must use close (index 4), never low (index 3).
+        assertEquals(listOf(4305.45, 4299.9), MarketDataService().parseCoinGeckoCloses(payload))
+    }
+
+    @Test
+    fun `official tether estimate keeps rial units and rejects invalid rates`() {
+        val service = MarketDataService()
+        val quote = service.estimatedUsdtIrt(1.0, null, 1_500_000.0)
+        assertEquals(MarketDataService.Symbol.USDTIRT, quote.symbol)
+        assertEquals(150_000.0, quote.price, 1e-9)
+        assertTrue(quote.estimated)
+        assertTrue(runCatching { service.estimatedUsdtIrt(1.0, null, 0.0) }.isFailure)
+        assertTrue(runCatching { service.estimatedUsdtIrt(1.0, null, Double.NaN) }.isFailure)
     }
 
     @Test

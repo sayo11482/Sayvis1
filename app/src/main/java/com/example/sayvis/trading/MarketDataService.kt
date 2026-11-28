@@ -8,14 +8,14 @@ import okhttp3.Request
 import com.example.sayvis.net.SayvisNet
 
 /**
- * Live, keyless market data for the SAYVIS trading terminal. Every backend
- * was live-audited before wiring:
+ * Public market-data sources used by the SAYVIS trading terminal.
+ * Availability, source timestamps and broker-specific prices require separate verification:
  *   • CoinGecko simple price  → PAXG (tokenised gold ≈ XAU) + USDT in USD;
  *   • Frankfurter (ECB)       → EUR/USD live series (also the candles);
  *   • open.er-api.com         → official USD→IRR;
  *   • Nobitex                 → USDT/IRT free-market try-first, graceful
  *                               fall back to the labelled official estimate.
- * Never throws to the caller — failures become honest source messages.
+ * refreshAll collects failures; individual source calls can throw.
  */
 class MarketDataService {
 
@@ -36,6 +36,7 @@ class MarketDataService {
         val change24hPercent: Double?,
         val source: String,
         val estimated: Boolean,
+        // Local fetch time; it is not necessarily the source's quote timestamp.
         val asOfEpochMs: Long
     )
 
@@ -90,7 +91,8 @@ class MarketDataService {
             number(body, "usd") ?: error("no price"),
             number(body, "usd_24h_change"),
             "PAXG ≈ XAU (CoinGecko)",
-            estimated = false,
+            // PAXG is a token quote, not the broker's XAUUSD quote.
+            estimated = true,
             asOfEpochMs = now()
         )
     }
@@ -122,22 +124,24 @@ class MarketDataService {
                 estimated = false, asOfEpochMs = now()
             )
         }.getOrElse {
-            // 2) Labelled official estimate: (USDT in USD) × (USD→IRR) / 10.
+            // An unavailable IRR rate must never turn a USD amount into a
+            // mislabeled USDT/IRT quote. refreshAll() records the failure.
+            val rate = irrOfficial ?: error("USDT/IRT unavailable: no official IRR rate")
             val (usdtUsd, change) = usdtUsd()
-            if (irrOfficial != null) {
-                Quote(
-                    Symbol.USDTIRT, usdtUsd * irrOfficial / 10.0, change,
-                    "برآورد رسمی (CoinGecko × نرخ رسمی)",
-                    estimated = true, asOfEpochMs = now()
-                )
-            } else {
-                Quote(
-                    Symbol.USDTIRT, usdtUsd, change,
-                    "USDT/USD (CoinGecko)",
-                    estimated = false, asOfEpochMs = now()
-                )
-            }
+            estimatedUsdtIrt(usdtUsd, change, rate)
         }
+    }
+
+    /** Official-rate estimate; never substitute USD values for IRT. */
+    fun estimatedUsdtIrt(usdtUsd: Double, change: Double?, irrOfficial: Double): Quote {
+        require(usdtUsd.isFinite() && usdtUsd > 0 && irrOfficial.isFinite() && irrOfficial > 0) {
+            "USDT/IRT estimate requires positive finite USD and IRR rates"
+        }
+        return Quote(
+            Symbol.USDTIRT, usdtUsd * irrOfficial / 10.0, change,
+            "برآورد رسمی (CoinGecko × نرخ رسمی)",
+            estimated = true, asOfEpochMs = now()
+        )
     }
 
     // ---------------------------------------------------------------- series
@@ -157,8 +161,12 @@ class MarketDataService {
     /** Gold hourly-ish OHLC closes (PAXG) for the strategy engine. */
     suspend fun goldSeries(): List<Double> = withContext(Dispatchers.IO) {
         val body = get("https://api.coingecko.com/api/v3/coins/pax-gold/ohlc?vs_currency=usd&days=30")
-        parseCoinGeckoOhlc(body).map { it[3] }
+        parseCoinGeckoCloses(body)
     }
+
+    /** CoinGecko rows are [timestamp, open, high, low, close]. */
+    fun parseCoinGeckoCloses(json: String): List<Double> =
+        parseCoinGeckoOhlc(json).map { it[4] }
 
     /**
      * Multi-timeframe closes for the MTF entry scanner (v5.0.0). CoinGecko's

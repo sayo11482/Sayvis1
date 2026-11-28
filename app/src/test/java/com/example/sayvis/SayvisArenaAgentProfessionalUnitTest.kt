@@ -6,11 +6,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * Professional-grade bug-free guarantee for Arena graphical agent.
- * Covers edge cases, input validation, state consistency and error handling.
- * Every test is deterministic and must pass before any release.
- */
+/** Deterministic examples and edge cases for the simulated graphical agent. */
 class SayvisArenaAgentProfessionalUnitTest {
 
     // ---- blank / edge input handling ----
@@ -48,11 +44,13 @@ class SayvisArenaAgentProfessionalUnitTest {
     fun `special characters in goal do not break html`() {
         val goal = "<script>alert('xss')</script> & \"quotes\" 'single' — سایت"
         val html = ArenaAgent.generateHtmlPreview(goal)
-        // The title is inserted verbatim (no escaping) but must not break the HTML structure
-        // At minimum the file must still contain the required tags
+        // User input is escaped and must not break the HTML structure.
         assertTrue(html.contains("<html"))
         assertTrue(html.contains("</html>"))
         assertTrue(html.contains("● LIVE PREVIEW"))
+        assertFalse(html.contains("<script"))
+        assertFalse(html.contains("onclick="))
+        assertFalse(html.contains("https://"))
     }
 
     // ---- plan correctness for each domain ----
@@ -153,6 +151,10 @@ class SayvisArenaAgentProfessionalUnitTest {
             val call = ArenaAgent.simulateTool(step, 0)
             assertEquals("kind $kind", expected, call.graphicalData?.type)
             assertTrue(call.output.isNotBlank())
+            // Mock operations must never be presented as real tool execution.
+            assertTrue(call.output.contains("SIMULATION ONLY"))
+            assertTrue(call.output.contains("شبیه‌سازی"))
+            assertTrue(call.graphicalData?.title?.startsWith("SIMULATION") == true)
             assertTrue(call.id.startsWith("call_"))
             assertTrue(call.isSuccess)
             assertFalse(call.isRunning)

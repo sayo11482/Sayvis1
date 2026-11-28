@@ -85,6 +85,7 @@ import com.example.sayvis.trading.MetaTraderGateway
 import com.example.sayvis.trading.MtConnectionPhase
 import com.example.sayvis.trading.MtGatewayState
 import com.example.sayvis.trading.MtOrderResult
+import com.example.sayvis.trading.OrderGateReason
 import com.example.sayvis.ui.components.TranslationBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -762,11 +763,9 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * v5.9.0 REAL REAL: the ONLY gate is this toggle. When the owner turns it ON
-     * the gateway is armed for REAL routing immediately — no extra PAPER/LIVE
-     * switch, no second confirmation dialog. The LIT engine already enforces
-     * RR≥1:3, ATR 1.5× and Vitaverse spread. When OFF, every strategy order is
-     * blocked. The emergency lock still kills everything (hard safety).
+     * Owner control for LIT automation. Strategy submissions also require an
+     * actual connection and a disengaged emergency lock. The broker, price
+     * sources and outcome verification still need independent integration tests.
      */
     fun setTradeAutomation(enabled: Boolean) {
         val updated = settingsStore.update { current ->
@@ -841,12 +840,7 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
         return scored.maxByOrNull { it.second.second }?.let { it.first to it.second.first }
     }
 
-    /**
-     * SMART AUTO-EXECUTOR (هوشمند): the AI scans all live series + MTF confluence,
-     * backtested tuning and RR ladder, picks the trade with the HIGHEST yield and
-     * enters it directly through the safety-gated gateway. Works in DEMO and LIVE;
-     * in PAPER it still simulates honestly.
-     */
+    /** Picks a non-WAIT LIT plan by its configured score and attempts submission. */
     fun autoExecuteBestTrade() {
         viewModelScope.launch {
             val current = settingsStore.current()
@@ -874,24 +868,22 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                     return@launch
                 }
                 _tradeNote.value = if (persian)
-                    "هوش در این لحظه نقطهٔ ورود مطمئن با RR≥۱:۳ نیافت — منتظر همگرایی تایم‌فریم‌ها بمانید و دوباره بک‌تست کنید."
-                else "No confident entry with RR≥1:3 right now — wait for timeframe confluence and re-scan."
+                    "در داده‌های موجود برنامهٔ ورود LIT پیدا نشد؛ منبع داده و نتیجهٔ تحلیل را بررسی کنید."
+                else "No LIT entry plan was found in the available data; inspect the data source and analysis."
                 return@launch
             }
             val (symbol, analysis) = best
             _tradeNote.value = if (persian)
-                "🧠 هوش بهترین فرصت را یافت: ${symbol.labelFa} ${analysis.plan.side} RR=1:${"%.1f".format(analysis.plan.rr)} — در حال ورود…"
-            else "🧠 AI found the best opportunity: ${symbol.labelEn} ${analysis.plan.side} RR=1:${"%.1f".format(analysis.plan.rr)} — entering…"
+                "برنامهٔ منتخب LIT: ${symbol.labelFa} ${analysis.plan.side} RR=1:${"%.1f".format(analysis.plan.rr)} — در حال ارسال درخواست…"
+            else "Selected LIT plan: ${symbol.labelEn} ${analysis.plan.side} RR=1:${"%.1f".format(analysis.plan.rr)} — submitting request…"
             executeLitPlan(symbol, analysis.plan)
         }
     }
 
     /**
-     * Executes a LIT plan through the safety-gated gateway. Paper simulation
-     * fills locally; DEMO/LIVE route for real through the bridge.
-     * LIVE on a REAL account still requires the session re-confirmation
-     * (liveExecutionConfirmed) and a disengaged Kill Switch — otherwise the
-     * gateway blocks and the reason is shown honestly.
+     * Submits a LIT plan when automation is enabled. Strategy calls bypass
+     * paper/live confirmation, lot and daily-loss gates; connection and the
+     * emergency lock still apply. A bridge response is not proof of execution.
      */
     fun executeLitPlan(symbol: MarketDataService.Symbol, plan: LitStrategyEngine.TradePlan) {
         if (plan.side == LitStrategyEngine.Side.WAIT) return
@@ -919,16 +911,13 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                 isStrategyTrade = true
             )
             val persian = current.isPersian(SayvisStrings.deviceIsPersian())
-            _tradeNote.value = (if (persian) result.detailFa else result.detailEn) +
-                (if (result.accepted && current.trading.executionMode == TradingExecutionMode.LIVE_EXECUTION)
-                    (if (persian) " — اجرای زنده با هوش بک‌تست‌شده ✅" else " — live AI-backed execution ✅")
-                else "")
+            _tradeNote.value = if (persian) result.detailFa else result.detailEn
             audit(
                 actor = "SAYVIS_AGENT",
                 action = "trade.auto_execute",
                 riskLevel = if (current.trading.executionMode == TradingExecutionMode.LIVE_EXECUTION) RiskLevel.CRITICAL else RiskLevel.HIGHER_RISK,
                 auth = "OWNER_CONFIRMED",
-                result = if (result.accepted) "SUCCESS" else "BLOCKED",
+                result = result.auditOutcome,
                 digest = "${symbol.name} ${plan.side} entry=${plan.entry} sl=${plan.stop} tp=${plan.targets.firstOrNull()?.price} mode=${current.trading.executionMode.name} rr=${plan.rr}"
             )
         }
@@ -1645,11 +1634,7 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
 
     private var arenaAgentJob: Job? = null
 
-    /**
-     * Runs the Arena graphical agent — exactly like Arena AI's Agent Mode:
-     * plan → live tool loop with graphical canvas (terminal / file tree / WebView / image)
-     * The owner watches bash, file edits and live preview happen side-by-side.
-     */
+    /** Runs the graphical demonstration; tool calls and the workspace are simulated. */
     fun runArenaAgent(goal: String) {
         val clean = goal.trim()
         if (clean.isBlank() || _arenaAgentBusy.value) return
@@ -1678,13 +1663,13 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                         id = "call_$index",
                         kind = step.tool,
                         input = step.description,
-                        output = if (persian) "در حال اجرا..." else "running...",
+                        output = if (persian) "در حال شبیه‌سازی..." else "simulating...",
                         isRunning = true
                     )
                     _arenaAgentToolCalls.value = _arenaAgentToolCalls.value + runningCall
                     _arenaSelectedTool.value = runningCall
 
-                    // Real graphical work via ArenaAgent
+                    // This is a graphical example, not execution of real tools.
                     val result = ArenaAgent.simulateTool(step, index)
                     // Update with finished result
                     _arenaAgentToolCalls.value = _arenaAgentToolCalls.value.map {
@@ -1699,17 +1684,15 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                     delay(400)
                 }
                 val report = if (persian) {
-                    "✅ ایجنتِ گرافیکی Arena کار را تمام کرد — ${plan.steps.size} گام با پیش‌نمایشِ زنده.\n" +
-                    "محیطِ گرافیک دقیقاً مثل Arena AI بود: ترمینال، درختِ فایل، و WebViewِ زنده کنارِ هم.\n" +
+                    "⚠ این فقط یک شبیه‌سازی با ${plan.steps.size} گام نمایشی بود؛ هیچ دستور، جست‌وجو، فایل یا تصویر واقعی اجرا یا ساخته نشد.\n" +
                     "هدف: «${clean.take(60)}»"
                 } else {
-                    "✅ Arena graphical agent finished — ${plan.steps.size} steps with live preview.\n" +
-                    "Graphical env like Arena AI: terminal, file tree & live WebView side-by-side.\n" +
+                    "⚠ Simulation only: ${plan.steps.size} illustrative steps; no real commands, searches, files or images were executed or created.\n" +
                     "Goal: \"${clean.take(60)}\""
                 }
                 _arenaAgentResult.value = report
                 cognitiveCapture(CognitiveIngest.Source.MISSION, clean)
-                audit("SAYVIS_AGENT", "agent.arena_run", RiskLevel.LOW_RISK, "OWNER_CONFIRMED", "SUCCESS", "goal=${clean.take(40)} steps=${plan.steps.size}")
+                audit("SAYVIS_AGENT", "agent.arena_simulation", RiskLevel.LOW_RISK, "OWNER_CONFIRMED", "SIMULATED", "goal=${clean.take(40)} steps=${plan.steps.size}")
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) {
                     _arenaAgentResult.value = if (persian) "⏹ Arena متوقف شد." else "⏹ Arena stopped."
@@ -2613,10 +2596,14 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
             _lastOrder.value = result
             audit(
                 actor = "OWNER",
-                action = if (result.accepted) "trading.order.submit" else "trading.order.blocked",
-                riskLevel = if (result.accepted) RiskLevel.CRITICAL else RiskLevel.MEDIUM_RISK,
+                action = when {
+                    result.blockedBy == OrderGateReason.OUTCOME_UNKNOWN -> "trading.order.outcome_unknown"
+                    result.accepted -> "trading.order.submit"
+                    else -> "trading.order.blocked"
+                },
+                riskLevel = if (result.accepted || result.blockedBy == OrderGateReason.OUTCOME_UNKNOWN) RiskLevel.CRITICAL else RiskLevel.MEDIUM_RISK,
                 auth = if (result.accepted) "OWNER_CONFIRMED" else (result.blockedBy?.name ?: "POLICY"),
-                result = if (result.accepted) "SUCCESS" else "BLOCKED",
+                result = result.auditOutcome,
                 digest = "${request.side.name} ${request.volume} ${request.symbol} -> ${result.ticket ?: result.blockedBy?.name}"
             )
         }
@@ -2624,15 +2611,20 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun closePosition(ticket: String) {
         viewModelScope.launch {
-            val result = gateway.closePosition(ticket, _gatewayState.value, isStrategyTrade = settingsStore.current().tradeAutomationEnabled)
+            val current = settingsStore.current()
+            val result = gateway.closePosition(
+                ticket, _gatewayState.value,
+                emergencyLockActive = current.emergencyLockActive,
+                isStrategyTrade = current.tradeAutomationEnabled
+            )
             _lastOrder.value = result
             audit(
                 actor = "OWNER",
-                action = "trading.position.close",
+                action = "trading.position.opposite_order",
                 riskLevel = RiskLevel.HIGHER_RISK,
                 auth = "OWNER_CONFIRMED",
-                result = if (result.accepted) "SUCCESS" else "BLOCKED",
-                digest = "Close ticket $ticket"
+                result = result.auditOutcome,
+                digest = "Opposite order for ticket $ticket; close not verified"
             )
         }
     }

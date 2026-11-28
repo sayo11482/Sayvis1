@@ -1,6 +1,5 @@
 package com.example.sayvis.ui.components
 
-import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
@@ -24,13 +23,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.sayvis.agent.ArenaAgent
 import com.example.sayvis.ui.theme.*
 
-/**
- * Arena-style graphical canvas — renders whatever the agent is currently
- * producing: terminal, file tree, HTML preview (WebView), image, diff.
- *
- * This is the “even graphical environment” the owner asked for: the same
- * live preview that Arena AI shows on the right side of the agent panel.
- */
+/** Displays illustrative terminal, file tree, static HTML and other mock results. */
 @Composable
 fun ArenaCanvas(
     toolCall: ArenaAgent.ToolCall?,
@@ -67,7 +60,7 @@ fun ArenaCanvas(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = toolCall?.graphicalData?.title ?: "Arena Canvas — Live Preview",
+                text = toolCall?.graphicalData?.title ?: "Arena Canvas — Simulation",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = SayvisSilver
@@ -80,7 +73,7 @@ fun ArenaCanvas(
                         .background(SayvisGreenSuccess.copy(alpha = 0.15f))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
-                    Text("● LIVE", fontSize = 9.sp, fontWeight = FontWeight.Black, color = SayvisGreenSuccess)
+                    Text("● SIMULATION", fontSize = 9.sp, fontWeight = FontWeight.Black, color = SayvisGreenSuccess)
                 }
             }
         }
@@ -119,7 +112,7 @@ fun ArenaCanvas(
                     CanvasPreview(modifier = Modifier.fillMaxSize())
                 }
                 null -> {
-                    EmptyCanvas("Agent will render here — like Arena AI's live preview", Icons.Default.AutoAwesome)
+                    EmptyCanvas("Simulation preview will appear here", Icons.Default.AutoAwesome)
                 }
             }
         }
@@ -137,10 +130,12 @@ private fun HtmlPreview(html: String, modifier: Modifier = Modifier) {
         factory = {
             WebView(context).apply {
                 webViewRef = this
-                @SuppressLint("SetJavaScriptEnabled")
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.allowFileAccess = true
+                // Static demonstration only: no script, storage, network or device-file access.
+                settings.javaScriptEnabled = false
+                settings.domStorageEnabled = false
+                settings.blockNetworkLoads = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
                 webViewClient = WebViewClient()
                 loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
             }
@@ -160,7 +155,7 @@ private fun TerminalView(text: String, modifier: Modifier = Modifier) {
             .padding(12.dp)
     ) {
         Text(
-            text = text.ifBlank { "$ agent --help\n  Arena agent terminal ready" },
+            text = text.ifBlank { "Simulation output will appear here; no command is executed." },
             fontSize = 11.sp,
             color = Color(0xFF00D4FF),
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,

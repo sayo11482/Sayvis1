@@ -1,0 +1,81 @@
+name: SAYVIS Core Web
+
+on:
+  push:
+    branches:
+      - arena/01a0a110-sayvis1
+      - arena/01a09a63-sayvis1
+      - main
+    paths:
+      - 'sayvis-core/**'
+      - 'app/src/**'
+      - 'tools/test_market_data_twin.py'
+      - '.github/workflows/sayvis-core.yml'
+  pull_request:
+    paths:
+      - 'sayvis-core/**'
+      - 'app/src/**'
+      - 'tools/test_market_data_twin.py'
+      - '.github/workflows/sayvis-core.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: sayvis-core/frontend/package-lock.json
+      - name: Install Python dependencies
+        run: python -m pip install -r sayvis-core/requirements-dev.txt
+      - name: Test persistence, authentication and backup
+        working-directory: sayvis-core
+        run: PYTHONPATH=backend python -m pytest -q
+      - name: Run independent Android regression twin
+        run: python tools/test_market_data_twin.py
+      - name: Install frontend dependencies
+        working-directory: sayvis-core/frontend
+        run: npm ci --no-audit --no-fund
+      - name: Type-check and build frontend
+        working-directory: sayvis-core/frontend
+        run: npm run build
+      - name: Install Chromium and system dependencies for browser tests
+        working-directory: sayvis-core/frontend
+        run: npx playwright-core install --with-deps chromium
+      - name: Browser smoke test with a disposable local database
+        working-directory: sayvis-core
+        env:
+          SAYVIS_DATA_DIR: ${{ runner.temp }}/sayvis-core-browser
+          SAYVIS_SETUP_TOKEN: test-setup-token-for-disposable-ci-database
+          SAYVIS_TEST_SETUP_TOKEN: test-setup-token-for-disposable-ci-database
+          SAYVIS_TEST_BASE_URL: http://127.0.0.1:8011
+          SAYVIS_COOKIE_SECURE: '0'
+        run: |
+          set -euo pipefail
+          PYTHONPATH=backend python -m uvicorn sayvis.app:create_app --factory --host 127.0.0.1 --port 8011 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          python - <<'PY'
+          import time, urllib.request
+          for attempt in range(50):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8011/api/health', timeout=1) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  time.sleep(0.2)
+          else:
+              raise SystemExit('SAYVIS API did not start')
+          PY
+          cd frontend
+          npm run test:e2e

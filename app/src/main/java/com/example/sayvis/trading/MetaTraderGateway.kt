@@ -34,9 +34,9 @@ import com.example.sayvis.net.SayvisNet
  *  - [MtBridgeKind.OFFLINE_SIM]  no network at all. A local paper-trading simulator so the
  *                                whole screen stays usable and testable offline.
  *
- * Safety is enforced here, not in the UI: [placeOrder] re-checks the connection, the
- * emergency lock, the execution mode, the lot cap and the daily loss cap on every single
- * call, so no screen can accidentally route a real order.
+ * [placeOrder] checks the connection, emergency lock and symbol on all calls.
+ * Strategy calls deliberately bypass the mode, live-confirmation, lot and daily-loss
+ * checks. A successful HTTP response is not proof of broker acceptance or fill.
  */
 class MetaTraderGateway(
     private val random: Random = Random(System.currentTimeMillis())
@@ -77,20 +77,20 @@ class MetaTraderGateway(
                     profile = profile,
                     account = account,
                     positions = positions,
-                    quotes = quotes.ifEmpty { simulator.seedQuotes(DEFAULT_WATCHLIST) },
-                    messageFa = "اتصال به ${profile.terminalVersion.labelFa} برقرار شد",
-                    messageEn = "Connected to ${profile.terminalVersion.labelEn}",
+                    // Never replace missing broker quotes with fabricated prices.
+                    quotes = quotes,
+                    messageFa = if (quotes.isEmpty()) "اتصال برقرار شد؛ دریافت قیمت بروکر ناموفق بود." else "اتصال به ${profile.terminalVersion.labelFa} برقرار شد",
+                    messageEn = if (quotes.isEmpty()) "Connected, but broker quotes are unavailable." else "Connected to ${profile.terminalVersion.labelEn}",
                     lastSyncAt = System.currentTimeMillis()
                 )
             },
             onFailure = { error ->
-                // Degrade to the simulator rather than showing a dead screen: the owner
-                // still sees a working panel and a clear explanation of what failed.
-                simulatedState(
-                    profile,
-                    "اتصال برقرار نشد؛ شبیه‌ساز محلی جایگزین شد. علت: ${error.message ?: "نامشخص"}",
-                    "Connection failed; switched to the local simulator. Reason: ${error.message ?: "unknown"}"
-                ).copy(
+                // A failed real bridge must not silently become a simulated account.
+                MtGatewayState(
+                    phase = MtConnectionPhase.ERROR,
+                    profile = profile,
+                    messageFa = "اتصال به درگاه برقرار نشد؛ شبیه‌سازی جایگزین نشده است.",
+                    messageEn = "Gateway connection failed; no simulator was substituted.",
                     lastErrorFa = error.message ?: "خطای ناشناخته",
                     lastErrorEn = error.message ?: "Unknown error"
                 )
@@ -143,12 +143,15 @@ class MetaTraderGateway(
 
         val account = runCatching { fetchAccountRemote(profile) }.getOrNull() ?: current.account
         val positions = runCatching { fetchPositionsRemote(profile) }.getOrNull() ?: current.positions
-        val quotes = runCatching { fetchQuotesRemote(profile, DEFAULT_WATCHLIST) }.getOrNull() ?: current.quotes
+        // Do not display stale or simulated quotes as a fresh broker response.
+        val quotes = runCatching { fetchQuotesRemote(profile, DEFAULT_WATCHLIST) }.getOrDefault(emptyList())
 
         current.copy(
             account = account,
             positions = positions,
             quotes = quotes,
+            messageFa = if (quotes.isEmpty()) "قیمت تازهٔ بروکر در دسترس نیست." else "قیمت‌های بروکر دریافت شد.",
+            messageEn = if (quotes.isEmpty()) "Fresh broker quotes are unavailable." else "Broker quotes received.",
             lastSyncAt = System.currentTimeMillis(),
             dailyPnl = positions.sumOf { it.profit }
         )
@@ -252,16 +255,24 @@ class MetaTraderGateway(
         runCatching { submitOrderRemote(profile, request) }.fold(
             onSuccess = { it },
             onFailure = { error ->
+                // A timeout or broken response can happen after the bridge received
+                // the request. Never claim it was rejected or encourage a retry.
                 blocked(
-                    OrderGateReason.BROKER_REJECTED,
-                    "ارسال سفارش ناموفق بود: ${error.message ?: "خطای شبکه"}",
-                    "Order submission failed: ${error.message ?: "network error"}"
+                    OrderGateReason.OUTCOME_UNKNOWN,
+                    "نتیجهٔ درخواست نامشخص است؛ پیش از تلاش دوباره حساب و ترمینال را بررسی کنید. جزئیات: ${error.message ?: "خطای شبکه"}",
+                    "The request outcome is unknown; inspect the account and terminal before retrying. Detail: ${error.message ?: "network error"}"
                 )
             }
         )
     }
 
-    suspend fun closePosition(ticket: String, state: MtGatewayState, isStrategyTrade: Boolean = false): MtOrderResult = withContext(Dispatchers.IO) {
+    /** Sends an opposite order, not a verified broker-specific position close. */
+    suspend fun closePosition(
+        ticket: String,
+        state: MtGatewayState,
+        emergencyLockActive: Boolean,
+        isStrategyTrade: Boolean = false
+    ): MtOrderResult = withContext(Dispatchers.IO) {
         val position = state.positions.firstOrNull { it.ticket == ticket }
             ?: return@withContext MtOrderResult(
                 accepted = false,
@@ -276,7 +287,12 @@ class MetaTraderGateway(
             volume = position.volume,
             comment = "SAYVIS-CLOSE"
         )
-        placeOrder(request, state, emergencyLockActive = false, liveConfirmed = true, isStrategyTrade = isStrategyTrade)
+        val result = placeOrder(request, state, emergencyLockActive = emergencyLockActive, liveConfirmed = true, isStrategyTrade = isStrategyTrade)
+        if (!result.accepted && result.blockedBy != OrderGateReason.OUTCOME_UNKNOWN) return@withContext result
+        result.copy(
+            detailFa = result.detailFa + " این یک سفارش مخالف است؛ بسته شدن پوزیشن تضمین نشده و در حساب هجینگ ممکن است پوزیشن جدید باز شود.",
+            detailEn = result.detailEn + " This is an opposite order, not a verified close; a hedging account may open a new position."
+        )
     }
 
     // -------------------------------------------------------------- remote REST
@@ -368,9 +384,10 @@ class MetaTraderGateway(
             val ticket = json.optString("id").ifBlank { json.optString("ticket").ifBlank { json.optString("orderId") } }
             return MtOrderResult(
                 accepted = true,
-                ticket = ticket.ifBlank { "ORD-${System.currentTimeMillis()}" },
-                detailFa = "سفارش ${request.side.labelFa} ${request.volume} لات روی ${request.symbol} به ترمینال ارسال شد.",
-                detailEn = "${request.side.labelEn} of ${request.volume} lots on ${request.symbol} routed to the terminal."
+                // Preserve only an identifier actually returned by the bridge.
+                ticket = ticket.takeIf { it.isNotBlank() },
+                detailFa = "پاسخ HTTP موفق برای درخواست ${request.side.labelFa} ${request.volume} لات روی ${request.symbol} دریافت شد؛ پذیرش و اجرای سفارش را در ترمینال بررسی کنید.",
+                detailEn = "HTTP success for the ${request.side.labelEn} request of ${request.volume} lots on ${request.symbol}; verify acceptance and execution in the terminal."
             )
         }
     }

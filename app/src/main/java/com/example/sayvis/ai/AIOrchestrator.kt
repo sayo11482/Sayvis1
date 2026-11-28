@@ -5,12 +5,9 @@ import com.example.sayvis.settings.AiProviderKind
 import com.example.sayvis.settings.AiSettings
 
 /**
- * Routes every inference request to the selected provider, always online.
- * There is NO offline mode in SAYVIS — the Sovereign Core is the flawless,
- * always-connected fallback. Order:
- *  1. Emergency lock → Sovereign Core with lock notice.
- *  2. Cloud provider configured → try it, on failure auto-failover through all configured clouds.
- *  3. No cloud key / all clouds failed → Sovereign Core (never offline, always answers).
+ * Routes requests through configured providers, with a limited local template
+ * fallback when no provider responds. The fallback is not a language model.
+ * Emergency lock returns a local, read-only response with an explicit notice.
  */
 open class AIOrchestrator(
     private val geminiProvider: GeminiProvider = GeminiProvider(),
@@ -26,7 +23,7 @@ open class AIOrchestrator(
     /** Which provider is *selected* (not necessarily reachable). */
     fun selectedProvider(settings: AiSettings): ProviderType = ProviderType.from(settings.provider)
 
-    /** True when the app can currently reach a network model — SAYVIS is always online. */
+    /** True when a network provider is configured; reachability requires a probe. */
     fun isCloudReady(settings: AiSettings): Boolean =
         settings.provider != AiProviderKind.LOCAL && settings.isProviderConfigured()
 
@@ -41,10 +38,7 @@ open class AIOrchestrator(
         AiProviderKind.LOCAL -> null
     }
 
-    /**
-     * Main entry point — SAYVIS is always online. No offline mode exists.
-     * The Sovereign Core is the flawless fallback when no cloud key is set.
-     */
+    /** Main entry point, with an explicitly labelled local template fallback. */
     suspend fun querySAYVIS(
         prompt: String,
         uicContext: String,
@@ -69,9 +63,9 @@ open class AIOrchestrator(
 
         if (emergencyLockActive) {
             val notice = if (languageFa) {
-                "⚠️ هشدار امنیتی: قفل اضطراری سایویس فعال است. همهٔ اقدامات اجرایی، ابزارها و خودکارسازی‌ها مسدود هستند و فقط راهنمایی خواندنی ارائه می‌شود."
+                "⚠️ قفل اضطراری برای این درخواست فعال است؛ این پاسخ فقط راهنمایی متنی است. وضعیت سایر مسیرهای اجرایی را جداگانه بررسی کنید."
             } else {
-                "⚠️ SECURITY ALERT: the SAYVIS emergency lock is engaged. All tool execution, automations and privileged actions are BLOCKED. Read-only guidance only."
+                "⚠️ Emergency lock is active for this request; this response is text guidance only. Verify other execution paths separately."
             }
             val base = localProvider.generateResponse(context, settings)
             return base.copy(text = "$notice\n\n${base.text}")
@@ -113,13 +107,11 @@ open class AIOrchestrator(
 
                 val fallback = localProvider.generateResponse(context, settings)
                 val warn = if (languageFa) {
-                    "⚡ موتورِ حاکمِ سایویس فعال شد — هیچ کلیدِ ابری تنظیم نشده بود، اما هستهٔ حاکمِ بی‌نقص پاسخ را تولید کرد.\n" +
-                        tried.joinToString("\n") { "• $it" } + "\n" +
-                        "برایِ قدرتِ بیشتر، یک کلیدِ Gemini/Groq/OpenRouter را در تنظیمات وصل کنید — هستهٔ حاکم همیشه روشن می‌ماند."
+                    "⚠ سرویس‌های هوشِ تنظیم‌شده پاسخ ندادند؛ پاسخ بعدی محلی و مبتنی بر الگو است، نه مدل زبانی.\n" +
+                        tried.joinToString("\n") { "• $it" }
                 } else {
-                    "⚡ SAYVIS Sovereign Core active — no cloud key was configured, but the flawless core generated the answer.\n" +
-                        tried.joinToString("\n") { "• $it" } + "\n" +
-                        "For extra power, connect a Gemini/Groq/OpenRouter key in Settings — the Sovereign Core stays always on."
+                    "⚠ Configured AI services did not respond; the following response is a local template, not a language model.\n" +
+                        tried.joinToString("\n") { "• $it" }
                 }
                 return fallback.copy(text = warn + "\n" + fallback.text, errorMessage = tried.firstOrNull() ?: reason)
             }
@@ -156,8 +148,8 @@ open class AIOrchestrator(
             success = true,
             latencyMs = 0,
             model = "sayvis-local-core",
-            messageFa = "هستهٔ حاکمِ همیشه‌متصل فعال است — همیشه پاسخ می‌دهد",
-            messageEn = "SAYVIS Sovereign Core is always connected — always answers"
+            messageFa = "پاسخ‌گوی محلی محدود فعال است؛ اتصال به مدل زبانی تأیید نشده است.",
+            messageEn = "Limited local template responder is available; a language-model connection has not been verified."
         )
     }
 

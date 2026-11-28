@@ -83,12 +83,9 @@ import com.example.sayvis.ui.theme.SayvisSurface
 import com.example.sayvis.ui.theme.SayvisSurfaceVariant
 
 /**
- * MetaTrader 4/5 connection panel.
- *
- * The owner configures a bridge profile, connects, then sees the real account, market
- * watch and open positions. Order routing is gated twice — by the execution mode (paper
- * by default) and by the emergency lock — and the live level can only be reached through
- * an explicit re-confirmation dialog that falls back to demo when dismissed.
+ * MetaTrader bridge panel. Connection and order execution require independent
+ * verification. Strategy orders bypass mode and confirmation gates; the
+ * emergency lock remains in effect.
  */
 @Composable
 fun TradingGatewayScreen(
@@ -711,13 +708,13 @@ fun TradingGatewayScreen(
                     "۲) یک پل انتخاب کنید: سرویس ابری MetaApi (ساده‌ترین راه) یا پل شخصی با Expert Advisor روی VPS.\n" +
                     "۳) توکن یا نشانی پل را همراه با سرور، شمارهٔ حساب و رمز وارد کنید.\n" +
                     "۴) «آزمون درگاه» را بزنید؛ اگر اطلاعات حساب برگشت، اتصال برقرار است.\n" +
-                    "۵) تا وقتی سطح اجرا روی «شبیه‌سازی کاغذی» است، هیچ سفارشی به بروکر ارسال نمی‌شود."
+                    "۵) در مسیر استراتژی، حالت کاغذی جلوی ارسال را نمی‌گیرد؛ تگل معاملهٔ هوشمند، قفل اضطراری و وضعیت پل را بررسی کنید."
             } else {
                 "1) Open an account with your broker and note the server name and login.\n" +
-                    "2) Choose a bridge: the MetaApi cloud service (simplest) or your own Expert Advisor bridge on a VPS.\n" +
+                    "2) Choose a bridge: the MetaApi cloud service or your own Expert Advisor bridge.\n" +
                     "3) Enter the bridge token or URL together with the server, login and password.\n" +
-                    "4) Tap “Test gateway”; if the account comes back, the link works.\n" +
-                    "5) While the execution level is paper simulation, no order is ever routed to the broker."
+                    "4) Tap “Test gateway”; verify account information independently.\n" +
+                    "5) Paper mode does not block strategy orders; check the automation toggle, emergency lock and bridge status."
             },
             confirmLabel = s.ok,
             dismissLabel = s.close,
@@ -819,7 +816,6 @@ private fun PositionRow(
     canClose: Boolean,
     onClose: () -> Unit
 ) {
-    val s = LocalStrings.current
     SayvisCard(borderColor = pnlColor(position.profit).copy(alpha = 0.4f)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -857,9 +853,17 @@ private fun PositionRow(
                     color = pnlColor(position.profit)
                 )
                 if (canClose) {
-                    SayvisButton(label = s.closePosition, onClick = onClose, tone = ButtonTone.NEUTRAL)
+                    SayvisButton(label = if (isPersian) "سفارش مخالف" else "Opposite order", onClick = onClose, tone = ButtonTone.NEUTRAL)
                 }
             }
+        }
+        if (canClose) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (isPersian) "این دستور بستن پوزیشن را تضمین نمی‌کند؛ در حساب هجینگ ممکن است پوزیشن جدید باز کند." else "This does not guarantee a close; on a hedging account it may open a new position.",
+                fontSize = 10.sp,
+                color = SayvisRedAlert
+            )
         }
     }
 }

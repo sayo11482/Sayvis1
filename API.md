@@ -1,5 +1,7 @@
 # SAYVIS — AI Orchestration, Trading Gateway, Scripting & Deployment Guide
 
+> This documents the legacy Android implementation, not the independent `sayvis-core` web foundation. The broker contract, actual execution and Google sign-in have not been verified end to end. Do not treat an HTTP response or this document as proof of a filled trade.
+
 ## 1. AI Orchestrator
 - Routes between the owner-selected cloud provider and the deterministic local fallback
   (`LocalCognitiveProvider`).
@@ -20,10 +22,10 @@
 - `Settings → Test connection` runs a live probe and reports latency plus the real error.
 
 ### Secret storage
-Keys, the broker password and bridge tokens are encrypted with an AES-256/GCM key held in
-the **Android Keystore** (`settings/SecureVault.kt`) and are never written to the JSON
-settings blob. If secure hardware is unavailable the vault falls back to obfuscation and
-the Settings screen says so explicitly.
+`settings/SecureVault.kt` attempts AES-GCM using Android Keystore. If that fails,
+the fallback is reversible obfuscation, **not encryption**, and legacy clear values are
+accepted on read. The `isHardwareBacked` flag does not independently verify hardware
+backing. Device-level verification and a complete secrets-storage audit remain necessary.
 
 ## 2. Trading Terminal Gateway (MetaTrader 4/5)
 Android cannot speak the MT4/MT5 wire protocol — MetaQuotes ships no mobile broker API —
@@ -65,19 +67,22 @@ account and open positions so the whole surface stays usable and testable offlin
 every value is labelled *simulated*.
 
 ### Execution gating
-`placeOrder()` re-checks, on every call, in this order:
+`placeOrder()` checks the gateway connection, emergency lock and symbol for all
+orders. For `isStrategyTrade=true`, the mode, live confirmation, lot cap and daily-loss
+checks are **bypassed**; LIT execution also checks the owner's
+`tradeAutomationEnabled` toggle. Manual orders with that flag false retain the legacy
+mode/confirmation/limit checks. A locally simulated profile does not send a real order.
 
-1. gateway connected
-2. emergency lock disengaged
-3. `executionMode != PAPER_SIMULATION`
-4. if `LIVE_EXECUTION` on a `REAL` account → an explicit in-session confirmation exists
-5. `volume <= maxLotSize`
-6. daily loss cap not breached (when `autoCloseOnDrawdown`)
-7. symbol present
+A successful HTTP response is recorded as `SUBMITTED_UNVERIFIED`, not a confirmed fill;
+a network or response error after submission can have an unknown outcome and must be
+checked in the terminal before any retry. Identifiers are shown only if returned by the
+bridge. Connection failure no longer automatically switches a real bridge to simulation.
 
-`LIVE_EXECUTION` can only be selected through a re-confirmation dialog; dismissing it
-drops the profile back to `DEMO_EXECUTION`. Every mode change, order and block is written
-to the tamper-evident audit chain.
+The legacy position action currently sends an **opposite order**, not a broker-specific
+close tied to the position ID. It can open an additional position on a hedging account;
+actual close support needs a tested bridge contract. The emergency lock is now passed to
+this path. Neither live submission nor position closing has been validated with Vittaverse
+or a real account.
 
 ## 3. Scripting & Automation
 `scripts/ScriptEngine.kt` implements a small line-based rule language. It performs **no

@@ -5,13 +5,10 @@ import kotlinx.coroutines.delay
 /**
  * SAYVIS Arena Agent — graphical environment that mirrors Arena AI's Agent Mode.
  *
- * The owner gives ONE natural prompt and the agent PLANS → EXECUTES with
- * real tool calls, showing every step in a graphical workspace:
- *   - File explorer (workspace tree)
- *   - Bash terminal (live output)
- *   - Live preview (WebView for HTML/CSS)
- *   - Canvas (generated images)
- *   - Diff viewer (file changes)
+ * The owner supplies a goal and sees a SIMULATED graphical plan. This module
+ * does not execute shell commands, search the web, write files or generate
+ * images. Its workspace and tool outputs are illustrative only; the local
+ * HTML example may be rendered in a WebView as a preview.
  *
  * Pure Kotlin, no Android dependencies except for file paths — the UI layer
  * renders it with Compose + WebView + Image.
@@ -186,11 +183,7 @@ object ArenaAgent {
         .replace("\"", "&quot;")
         .replace("'", "&#39;")
 
-    /**
-     * Generates a beautiful HTML preview for web tasks — this is what the
-     * graphical canvas shows in real time, exactly like Arena's live preview.
-     * Title is HTML-escaped; body is safe even for adversarial goals.
-     */
+    /** Generates a static illustrative HTML preview with an escaped goal title. */
     fun generateHtmlPreview(goal: String): String {
         val title = escapeHtml(goal.take(40).ifBlank { "SAYVIS Arena" })
         return """
@@ -201,7 +194,6 @@ object ArenaAgent {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>$title — SAYVIS Arena</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap');
   *{margin:0;padding:0;box-sizing:border-box}
   body{font-family:'Vazirmatn',system-ui;background:#0B0D12;color:#E8ECF1;min-height:100vh}
   .hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;text-align:center;background:radial-gradient(1200px 600px at 50% -10%, #1a2a4a 0%, #0B0D12 60%)}
@@ -226,14 +218,14 @@ object ArenaAgent {
 </style>
 </head>
 <body>
-  <div class="live">● LIVE PREVIEW — Arena Agent</div>
+  <div class="live">● LIVE PREVIEW — SIMULATION ONLY — Arena Agent</div>
   <section class="hero">
     <div class="badge">✦ SAYVIS ARENA AGENT — گرافیک زنده</div>
     <h1>$title</h1>
-    <p class="sub">این پیش‌نمایشِ زنده توسط ایجنتِ گرافیکیِ سایویس ساخته شد — دقیقاً مثل محیطِ Arena AI: فایل‌ها، ترمینال و پیش‌نمایش هم‌زمان.</p>
+    <p class="sub">این یک نمونهٔ ثابت و شبیه‌سازی‌شده است؛ هیچ فایل، دستور یا جست‌وجوی واقعی ساخته یا اجرا نشده است.</p>
     <div class="actions">
-      <button class="btn btn-primary" onclick="document.body.style.background='#0B0D12'">شروع کنید →</button>
-      <button class="btn btn-ghost">دیدنِ کد</button>
+      <span class="btn btn-primary">نمونهٔ نمایشی</span>
+      <span class="btn btn-ghost">بدون اجرای ابزار</span>
     </div>
   </section>
   <div class="canvas">
@@ -242,25 +234,20 @@ object ArenaAgent {
   </div>
   <div class="grid">
     <div class="card"><h3>🎨 طراحیِ گرافیک</h3><p>پالتِ طلایی-فیروزه‌ایِ سایویس با گرادینتِ زنده و کارت‌هایِ شیشه‌ای</p></div>
-    <div class="card"><h3>⚡ تعاملِ آنی</h3><p>هر تغییرِ فایل بلافاصله در پیش‌نمایشِ کنارِ ترمینال دیده می‌شود</p></div>
-    <div class="card"><h3>🧠 هوشِ Arena</h3><p>پلن → اجرایِ ابزارها → پیش‌نمایش → راستی‌آزمایی — مثلِ Arena AI</p></div>
+    <div class="card"><h3>⚡ پیش‌نمایش ثابت</h3><p>این محتوا نتیجهٔ ویرایش فایل واقعی نیست.</p></div>
+    <div class="card"><h3>🧠 برنامهٔ نمونه</h3><p>گام‌ها صرفاً نمایشی‌اند و راستی‌آزمایی واقعی انجام نشده است.</p></div>
   </div>
-  <script>
-    console.log('SAYVIS Arena Agent — graphical preview active');
-    document.querySelector('.btn-primary')?.addEventListener('click',()=>alert('SAYVIS Arena — تعامل برقرار است ✨'));
-  </script>
 </body>
 </html>
         """.trimIndent()
     }
 
     /**
-     * Simulates a bash tool call — returns plausible output for the UI.
-     * Always online (Sovereign Core): no offline branch exists. Every tool succeeds deterministically.
+     * Returns illustrative output; no real tool or network operation is performed.
      */
     suspend fun simulateTool(step: PlanStep, index: Int): ToolCall {
         delay(600 + (index * 120L))
-        return when (step.tool) {
+        val example = when (step.tool) {
             ToolKind.READ -> ToolCall(
                 id = "call_$index",
                 kind = ToolKind.READ,
@@ -325,5 +312,10 @@ object ArenaAgent {
                 graphicalData = GraphicalData(GraphType.CANVAS, "verified", "Done")
             )
         }
+        return example.copy(
+            output = "⚠ شبیه‌سازی است؛ هیچ ابزار، جست‌وجو یا فایل واقعی اجرا یا ساخته نشد.\n" +
+                "SIMULATION ONLY — no real tool call or file operation.\n" + example.output,
+            graphicalData = example.graphicalData?.let { it.copy(title = "SIMULATION — ${it.title}") }
+        )
     }
 }
