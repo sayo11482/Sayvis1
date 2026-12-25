@@ -1,0 +1,30 @@
+{
+  "name": "sayvis-core-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:astryx": "node tests/astryx-import.mjs",
+    "test:studio": "node tests/studio-ui-e2e.mjs",
+    "test:team:ui": "node tests/team-ui-e2e.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.27",
+    "@stylexjs/stylex": "0.19.2",
+    "lucide-react": "1.83.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.0"
+  }
+}

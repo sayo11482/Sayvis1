@@ -10,19 +10,18 @@ package com.example.sayvis.scripts
  * SET $risk = 2
  * WHEN battery < 20 THEN notify "Battery is at {battery}% — please charge"
  * WHEN mission.blocked > 0 THEN propose "Re-order the blocked tasks"
- * WHEN quote.XAUUSD.bid > 2600 THEN log "Gold broke 2600"
  * ON MANUAL THEN log "Ran by hand"
- * WHEN account.profit < -50 THEN block "Daily loss cap reached"
  * WHEN network.online == false THEN webhook "https://example.com/hook" "{\"state\":\"offline\"}"
  * ```
  *
  * Design rules that matter for a zero-trust product:
- *  - The engine performs **no I/O**. It returns [ScriptEffect] values and the caller
- *    decides whether to run them through the permission gate.
+ *  - The engine performs **no I/O**. It returns [ScriptEffect] values for the caller
+ *    to handle under its own execution checks.
  *  - There is no loop, no reflection, no eval of host code, and no filesystem access,
  *    so a malicious or buggy script cannot escalate.
- *  - Unknown variables resolve to `null` and comparisons against null fail closed
- *    (the rule does not fire) rather than throwing.
+ *  - Unknown variables resolve to `Nothing` and comparisons against them fail closed.
+ *  - A script with retired context references is rejected before any effects are
+ *    returned. Runtime errors also discard all effects from that run.
  */
 class ScriptEngine {
 
@@ -91,8 +90,8 @@ class ScriptEngine {
                                 return ParseResult(
                                     null,
                                     lineNumber,
-                                    "خطای نگارشی: رویداد «$eventName» نامعتبر است. رویدادهای مجاز: MANUAL، CONTEXT_CHANGE، SCHEDULE، MARKET.",
-                                    "Syntax error: \"$eventName\" is not a valid event. Allowed: MANUAL, CONTEXT_CHANGE, SCHEDULE, MARKET."
+                                    "خطای نگارشی: رویداد «$eventName» نامعتبر است. رویدادهای مجاز: MANUAL، CONTEXT_CHANGE، SCHEDULE.",
+                                    "Syntax error: \"$eventName\" is not a valid event. Allowed: MANUAL, CONTEXT_CHANGE, SCHEDULE."
                                 )
                             }
                             eventName to null
@@ -108,8 +107,8 @@ class ScriptEngine {
                         return ParseResult(
                             null,
                             lineNumber,
-                            "خطای نگارشی: عمل «$action» شناخته نشد. عمل‌های مجاز: notify \"…\"، log \"…\"، propose \"…\"، block \"…\"، webhook \"نشانی\" \"بدنه\"، set \$نام = مقدار، set_mode PAPER|DEMO|LIVE.",
-                            "Syntax error: unknown action \"$action\". Allowed: notify \"…\", log \"…\", propose \"…\", block \"…\", webhook \"url\" \"body\", set \$name = value, set_mode PAPER|DEMO|LIVE."
+                            "خطای نگارشی: عمل «$action» شناخته نشد. عمل‌های مجاز: notify \"…\"، log \"…\"، propose \"…\"، block \"…\"، webhook \"نشانی\" \"بدنه\"، set \$نام = مقدار.",
+                            "Syntax error: unknown action \"$action\". Allowed: notify \"…\", log \"…\", propose \"…\", block \"…\", webhook \"url\" \"body\", set \$name = value."
                         )
                     }
                     statements.add(Stmt.Rule(trigger, condition, action, lineNumber))
@@ -123,8 +122,36 @@ class ScriptEngine {
                 )
             }
         }
+        // Validate the complete script before returning any effects: a legacy
+        // account/quote guard must not be silently skipped while another rule runs.
+        val retired = statements.firstOrNull { usesRetiredContext(it) }
+        if (retired != null) {
+            return ParseResult(
+                null,
+                retired.line,
+                "این اسکریپت به داده‌ای از بخش جداشده وابسته است. متن حفظ شده؛ پیش از اجرا آن را بازبینی کنید.",
+                "This script depends on a retired context. Its text is preserved; review it before running."
+            )
+        }
         return ParseResult(statements, null, "", "")
     }
+
+    private fun usesRetiredContext(stmt: Stmt): Boolean = when (stmt) {
+        is Stmt.Assign -> referencesRetiredExpression(stmt.name) || referencesRetiredExpression(stmt.expression)
+        is Stmt.Rule -> {
+            val hasRetiredCondition = stmt.condition?.let { referencesRetiredExpression(it) } ?: false
+            val action = stmt.action.trim()
+            val hasRetiredAction = if (action.startsWith("set ", ignoreCase = true)) {
+                referencesRetiredExpression(action.substring(4))
+            } else {
+                RETIRED_INTERPOLATION_REGEX.containsMatchIn(action)
+            }
+            hasRetiredCondition || hasRetiredAction
+        }
+    }
+
+    private fun referencesRetiredExpression(expression: String): Boolean =
+        RETIRED_CONTEXT_REGEX.containsMatchIn(QUOTED_LITERAL_REGEX.replace(expression, " "))
 
     private data class ParseResult(
         val statements: List<Stmt>?,
@@ -155,10 +182,18 @@ class ScriptEngine {
      * Runs [source] against [context].
      *
      * @param activeTrigger which trigger is firing right now ("MANUAL", "CONTEXT_CHANGE",
-     *                      "MARKET" or "SCHEDULE"). Rules with a different `ON` trigger
+     *                      or "SCHEDULE"). Rules with a different `ON` trigger
      *                      are skipped; `WHEN` rules always evaluate their condition.
      */
     fun run(source: String, context: ScriptContext, activeTrigger: String = "MANUAL"): ScriptRunResult {
+        // Reject the persisted legacy event before evaluating any rule/effect.
+        if (activeTrigger.equals(ScriptTrigger.MARKET.name, ignoreCase = true)) {
+            return ScriptRunResult(
+                success = false,
+                errorFa = "این رویداد قدیمی غیرفعال است؛ متن اسکریپت حفظ شده است.",
+                errorEn = "This legacy trigger is disabled; the script text is preserved."
+            )
+        }
         val parsed = parse(source)
         if (!parsed.isValid) {
             return ScriptRunResult(
@@ -182,7 +217,6 @@ class ScriptEngine {
                     if (value == null) {
                         return ScriptRunResult(
                             success = false,
-                            effects = effects,
                             errorLine = stmt.line,
                             errorFa = "عبارت «${stmt.expression}» قابل محاسبه نیست.",
                             errorEn = "Cannot evaluate the expression \"${stmt.expression}\"."
@@ -210,10 +244,9 @@ class ScriptEngine {
                     if (effect == null) {
                         return ScriptRunResult(
                             success = false,
-                            effects = effects,
                             errorLine = stmt.line,
-                            errorFa = "عمل «${stmt.action}» شناخته نشد. عمل‌های مجاز: notify، log، propose، webhook، set، block، set_mode.",
-                            errorEn = "Unknown action \"${stmt.action}\". Allowed: notify, log, propose, webhook, set, block, set_mode."
+                            errorFa = "عمل «${stmt.action}» شناخته نشد. عمل‌های مجاز: notify، log، propose، webhook، set، block.",
+                            errorEn = "Unknown action \"${stmt.action}\". Allowed: notify, log, propose, webhook, set, block."
                         )
                     }
                     effects.add(effect)
@@ -244,7 +277,6 @@ class ScriptEngine {
         is ScriptEffect.Webhook -> "webhook → $url"
         is ScriptEffect.SetVariable -> "set \$$name = ${value.render()}"
         is ScriptEffect.Block -> "block → $reason"
-        is ScriptEffect.SetExecutionMode -> "set_mode → $modeName"
     }
 
     // ------------------------------------------------------------------- actions
@@ -262,10 +294,6 @@ class ScriptEngine {
         if (PROPOSE_REGEX.matchEntire(trimmed) != null) return true
         if (BLOCK_REGEX.matchEntire(trimmed) != null) return true
         if (WEBHOOK_REGEX.matchEntire(trimmed) != null) return true
-        if (SET_MODE_REGEX.matchEntire(trimmed) != null) {
-            val mode = SET_MODE_REGEX.matchEntire(trimmed)?.groupValues?.get(1)?.uppercase()
-            return mode == "PAPER" || mode == "DEMO" || mode == "LIVE"
-        }
         if (trimmed.lowercase().startsWith("set ")) {
             val body = trimmed.substring(4).trim()
             return body.indexOf('=') > 0
@@ -287,10 +315,6 @@ class ScriptEngine {
                 url = interpolate(match.groupValues[1], context),
                 payload = interpolate(match.groupValues.getOrNull(2) ?: "", context)
             )
-        }
-
-        SET_MODE_REGEX.matchEntire(trimmed)?.let {
-            return ScriptEffect.SetExecutionMode(it.groupValues[1].uppercase())
         }
 
         if (lower.startsWith("set ")) {
@@ -481,6 +505,9 @@ class ScriptEngine {
         }
 
         private fun combine(left: ScriptValue, right: ScriptValue, op: Char): ScriptValue? {
+            // Do not turn an unavailable value into the string "null": that can
+            // make an inequality unexpectedly true after string concatenation.
+            if (left == ScriptValue.Nothing || right == ScriptValue.Nothing) return ScriptValue.Nothing
             // String concatenation with + is allowed, which makes notify messages composable.
             if (op == '+' && (left is ScriptValue.Str || right is ScriptValue.Str)) {
                 return ScriptValue.Str(left.render() + right.render())
@@ -503,16 +530,26 @@ class ScriptEngine {
         private val THEN_REGEX = Regex("(?i)\\s+THEN\\s+")
         private val INTERPOLATION_REGEX = Regex("\\{([^}]+)\\}")
         private val COMPARISON_REGEX = Regex("^(.+?)\\s*(<=|>=|==|!=|<|>)\\s*(.+)$")
+        // Expressions and interpolated placeholders are references; quoted
+        // literal text, comments and ordinary URLs are not.
+        private val QUOTED_LITERAL_REGEX = Regex("\"(?:\\\\.|[^\"\\\\])*\"")
+        private val RETIRED_CONTEXT_REGEX = Regex(
+            "(?<![\\p{L}\\p{N}_.$])\\$?(?:account|quote)(?:\\.[\\p{L}\\p{N}_.$]+)*(?![\\p{L}\\p{N}_.$])",
+            RegexOption.IGNORE_CASE
+        )
+        private val RETIRED_INTERPOLATION_REGEX = Regex(
+            "\\{\\s*\\$?(?:account|quote)(?:\\.[\\p{L}\\p{N}_.$]+)*\\s*\\}",
+            RegexOption.IGNORE_CASE
+        )
 
         /** Trigger names accepted by `ON … THEN …`. */
-        private val KNOWN_TRIGGERS: Set<String> = ScriptTrigger.entries.map { it.name }.toSet()
+        private val KNOWN_TRIGGERS: Set<String> = ScriptTrigger.available.map { it.name }.toSet()
 
         private val NOTIFY_REGEX = Regex("(?i)^notify\\s+\"(.*)\"$")
         private val LOG_REGEX = Regex("(?i)^log\\s+\"(.*)\"$")
         private val PROPOSE_REGEX = Regex("(?i)^propose\\s+\"(.*)\"$")
         private val BLOCK_REGEX = Regex("(?i)^block\\s+\"(.*)\"$")
         private val WEBHOOK_REGEX = Regex("(?i)^webhook\\s+\"([^\"]+)\"(?:\\s+\"(.*)\")?$")
-        private val SET_MODE_REGEX = Regex("(?i)^set_mode\\s+(\\w+)$")
 
         /** Starter scripts shown in the editor so the language is learnable by example. */
         fun starterScripts(): List<AutomationScript> {
@@ -546,20 +583,6 @@ class ScriptEngine {
                     updatedAt = now
                 ),
                 AutomationScript(
-                    id = "script_starter_market",
-                    name = "پایش سقف زیان معاملاتی",
-                    description = "در رسیدن به سقف زیان، اجرای سفارش را مسدود می‌کند",
-                    trigger = ScriptTrigger.MARKET,
-                    source = """
-                        SET ${'$'}cap = 50
-                        WHEN account.profit < 0 - ${'$'}cap THEN block "Daily loss cap reached — new orders are blocked"
-                        WHEN account.profit > ${'$'}cap THEN notify "Daily target reached: {account.profit}"
-                        WHEN quote.XAUUSD.bid > 2600 THEN log "Gold crossed 2600"
-                    """.trimIndent(),
-                    createdAt = now,
-                    updatedAt = now
-                ),
-                AutomationScript(
                     id = "script_starter_offline",
                     name = "اعلان قطع اتصال",
                     description = "هنگام آفلاین شدن به سرویس شخصی وب‌هوک می‌زند",
@@ -584,14 +607,12 @@ class ScriptEngine {
             •  SET ${'$'}نام = مقدار
             •  WHEN شرط THEN عمل
             •  IF شرط THEN عمل          (هم‌معنی WHEN)
-            •  ON رویداد THEN عمل       (رویداد: MANUAL / CONTEXT_CHANGE / SCHEDULE / MARKET)
+            •  ON رویداد THEN عمل       (رویداد: MANUAL / CONTEXT_CHANGE / SCHEDULE)
             خط‌هایی که با # شروع می‌شوند توضیح‌اند.
 
             متغیرهای در دسترس:
             battery ، battery.charging ، network.online ، lock.active ، focus.active
             load ، mission.active ، mission.blocked ، time.hour ، time.minute
-            account.balance ، account.equity ، account.profit
-            quote.نماد.bid ، quote.نماد.ask
 
             عملگرهای شرط: < ، > ، <= ، >= ، == ، !=
             عملگرهای ریاضی: + ، - ، * ، / و پرانتز
@@ -600,14 +621,13 @@ class ScriptEngine {
             •  notify "متن"        → نمایش پیام به شما
             •  log "متن"           → نوشتن در کنسول
             •  propose "متن"       → ساخت یک پیشنهاد اجرایی (نیازمند تأیید شما)
-            •  block "دلیل"        → مسدودسازی اقدام بعدی
-            •  webhook "نشانی" "بدنه" → ارسال درخواست HTTP (نیازمند تأیید شما)
+            •  block "دلیل"        → ثبت و نمایش هشدار مسدودسازی
+            •  webhook "نشانی" "بدنه" → درخواست HTTP در صورت فعال بودن خودکارسازی و خاموش بودن قفل اضطراری
             •  set ${'$'}نام = مقدار
-            •  set_mode PAPER|DEMO|LIVE
 
             درون متن می‌توانید از {متغیر} استفاده کنید؛ مقدار واقعی جایگزین می‌شود.
-            نکتهٔ امنیتی: اسکریپت هیچ کاری را مستقیم اجرا نمی‌کند؛ فقط «اثر» تولید می‌کند و
-            اجرای هر اثر از دروازهٔ اعتماد صفر و تأیید شما عبور می‌کند.
+            اجراگر فقط پس از موفقیت کل اسکریپت اثرها را اعمال می‌کند. برای هر وب‌هوک
+            تأیید جداگانه گرفته نمی‌شود؛ کد و مقصد را پیش از اجرا بررسی کنید.
             """.trimIndent()
         } else {
             """
@@ -617,14 +637,12 @@ class ScriptEngine {
             •  SET ${'$'}name = value
             •  WHEN condition THEN action
             •  IF condition THEN action        (same as WHEN)
-            •  ON event THEN action            (event: MANUAL / CONTEXT_CHANGE / SCHEDULE / MARKET)
+            •  ON event THEN action            (event: MANUAL / CONTEXT_CHANGE / SCHEDULE)
             Lines starting with # are comments.
 
             Available variables:
             battery, battery.charging, network.online, lock.active, focus.active
             load, mission.active, mission.blocked, time.hour, time.minute
-            account.balance, account.equity, account.profit
-            quote.SYMBOL.bid, quote.SYMBOL.ask
 
             Comparison operators: < , > , <= , >= , == , !=
             Arithmetic: + , - , * , / and parentheses
@@ -633,14 +651,13 @@ class ScriptEngine {
             •  notify "text"        → show a message to the owner
             •  log "text"           → write to the console
             •  propose "text"       → create an action proposal (needs your approval)
-            •  block "reason"       → stop the next action
-            •  webhook "url" "body" → send an HTTP request (needs your approval)
+            •  block "reason"       → record and show a blocked-action warning
+            •  webhook "url" "body" → HTTP request when automation is enabled and the lock is off
             •  set ${'$'}name = value
-            •  set_mode PAPER|DEMO|LIVE
 
             Inside any text you can use {variable} and the live value is substituted.
-            Security note: a script never acts on its own. It only produces effects, and
-            every effect passes through the zero-trust gate and your confirmation.
+            Effects are applied only after a successful run. Webhooks do not have a
+            separate per-send confirmation; review the script and destination first.
             """.trimIndent()
         }
     }

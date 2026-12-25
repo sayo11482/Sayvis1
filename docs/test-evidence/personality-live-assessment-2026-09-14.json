@@ -1,0 +1,62 @@
+{
+  "date": "2026-09-14",
+  "model": "tinyllama-1.1b-chat-iq2",
+  "sha256": "9ee11adf737960ff06123d5c4fba24d12c5b05ba460a7afa88950fbf2b61add0",
+  "conditions": "One pre-existing unauthenticated GGUF; node-llama-cpp 3.22.5, CPU, two threads, 2048 context, temperature 0, max 256 output tokens per stage. Temporary loopback OpenAI-compatible fixture, not LM Studio or Ollama. No canned preflight or responses. Synthetic task and disposable workspace.",
+  "note": "Manual assessment: the two specialists and the manager did not provide useful, distinct practical perspectives. The review duplicated the developer response; all four work outputs hit the token limit. These results do not generalize to other models and do not prove why this model failed.",
+  "task": "برای فرم ثبت‌نام سایت، برنامه‌نویس و متخصص شبکه هر کدام یک پیشنهاد عملی و یک موضوع مشترک بگویند؛ موارد نامعلوم را حدس نزنید.",
+  "elapsedMs": 116064,
+  "inferenceCount": 5,
+  "status": "needs_review",
+  "selectedRoles": [
+    "developer",
+    "network"
+  ],
+  "reviewer": "network",
+  "warnings": [
+    "مدل در یک یا چند مرحله متن یکسان یا بسیار مشابه تولید کرده است؛ تفاوت نقش‌ها و کیفیت نتیجه را بررسی کنید.",
+    "دست‌کم یک خروجی به‌دلیل محدودیت طول یا پالایش سرویس ممکن است ناتمام باشد."
+  ],
+  "steps": [
+    {
+      "id": "expert-developer",
+      "agent": "developer",
+      "status": "done",
+      "model": "tinyllama-1.1b-chat-iq2",
+      "output": "برای فرم ثبت‌نام سایت، برنامه‌نویس و موضوس شبکه هر کدام یک پیشنه با مورد نام مو، یک مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو،",
+      "outputLimited": true,
+      "duplicateOf": null,
+      "repeatedPhrase": true
+    },
+    {
+      "id": "expert-network",
+      "agent": "network",
+      "status": "done",
+      "model": "tinyllama-1.1b-chat-iq2",
+      "output": "برای فرم ثبت‌نام سایت، برنامه‌نویس و موضوس شبکه هر کدام یک پیشنهاد عملی و یک موضوع مشترک بگویند موارد نامعلوم را حدس نزنید نامعلوم را حدس نزنید. برا برنام شاک هر کدام یک پیشنه نام نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حد",
+      "outputLimited": true,
+      "duplicateOf": null,
+      "repeatedPhrase": false
+    },
+    {
+      "id": "peer-review",
+      "agent": "network",
+      "status": "done",
+      "model": "tinyllama-1.1b-chat-iq2",
+      "output": "برای فرم ثبت‌نام سایت، برنامه‌نویس و موضوس شبکه هر کدام یک پیشنه با مورد نام مو، یک مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو، و مو،",
+      "outputLimited": true,
+      "duplicateOf": 1,
+      "repeatedPhrase": true
+    },
+    {
+      "id": "synthesis",
+      "agent": "arena",
+      "status": "done",
+      "model": "tinyllama-1.1b-chat-iq2",
+      "output": "برا برنام شبکه هر کدام یک پیشنه نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس نزنید نامعلوم را حدس",
+      "outputLimited": true,
+      "duplicateOf": null,
+      "repeatedPhrase": true
+    }
+  ]
+}

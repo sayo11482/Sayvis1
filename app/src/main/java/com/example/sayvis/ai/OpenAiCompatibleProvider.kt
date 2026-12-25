@@ -5,12 +5,11 @@ import com.example.sayvis.settings.AiSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
+import com.example.sayvis.net.SayvisNet
 
 /**
  * One implementation covering every OpenAI-compatible chat-completions endpoint:
@@ -24,29 +23,41 @@ class OpenAiCompatibleProvider(private val kind: AiProviderKind) : AIProvider {
     override val providerType: ProviderType = ProviderType.from(kind)
 
     override fun isConfigured(settings: AiSettings): Boolean = when (kind) {
+        AiProviderKind.DEEPSEEK -> settings.deepSeekApiKey.isNotBlank()
         AiProviderKind.OPENROUTER -> settings.openRouterApiKey.isNotBlank()
         AiProviderKind.GROQ -> settings.groqApiKey.isNotBlank()
+        AiProviderKind.OPENAI -> settings.openAiApiKey.isNotBlank()
+        AiProviderKind.XAI -> settings.xaiApiKey.isNotBlank()
         AiProviderKind.CUSTOM -> settings.customBaseUrl.isNotBlank() && settings.customModel.isNotBlank()
         else -> false
     }
 
     private fun endpoint(settings: AiSettings): String = when (kind) {
+        AiProviderKind.DEEPSEEK -> "https://api.deepseek.com/v1/chat/completions"
         AiProviderKind.OPENROUTER -> "https://openrouter.ai/api/v1/chat/completions"
         AiProviderKind.GROQ -> "https://api.groq.com/openai/v1/chat/completions"
+        AiProviderKind.OPENAI -> "https://api.openai.com/v1/chat/completions"
+        AiProviderKind.XAI -> "https://api.x.ai/v1/chat/completions"
         AiProviderKind.CUSTOM -> normalise(settings.customBaseUrl) + "/chat/completions"
         else -> ""
     }
 
     private fun apiKey(settings: AiSettings): String = when (kind) {
+        AiProviderKind.DEEPSEEK -> settings.deepSeekApiKey.trim()
         AiProviderKind.OPENROUTER -> settings.openRouterApiKey.trim()
         AiProviderKind.GROQ -> settings.groqApiKey.trim()
+        AiProviderKind.OPENAI -> settings.openAiApiKey.trim()
+        AiProviderKind.XAI -> settings.xaiApiKey.trim()
         AiProviderKind.CUSTOM -> settings.customApiKey.trim()
         else -> ""
     }
 
     private fun model(settings: AiSettings): String = when (kind) {
+        AiProviderKind.DEEPSEEK -> settings.deepSeekModel.trim()
         AiProviderKind.OPENROUTER -> settings.openRouterModel.trim()
         AiProviderKind.GROQ -> settings.groqModel.trim()
+        AiProviderKind.OPENAI -> settings.openAiModel.trim()
+        AiProviderKind.XAI -> settings.xaiModel.trim()
         AiProviderKind.CUSTOM -> settings.customModel.trim()
         else -> ""
     }
@@ -108,10 +119,7 @@ class OpenAiCompatibleProvider(private val kind: AiProviderKind) : AIProvider {
                 builder.header("X-Title", "SAYVIS")
             }
 
-            val client = OkHttpClient.Builder()
-                .connectTimeout(settings.timeoutSeconds.toLong(), TimeUnit.SECONDS)
-                .readTimeout((settings.timeoutSeconds + 10L), TimeUnit.SECONDS)
-                .build()
+            val client = SayvisNet.client(settings.timeoutSeconds, settings.timeoutSeconds + 10)
 
             client.newCall(builder.build()).execute().use { response ->
                 val payload = response.body?.string() ?: ""

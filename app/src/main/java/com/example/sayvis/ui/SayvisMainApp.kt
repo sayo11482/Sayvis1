@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +35,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,16 +56,21 @@ import com.example.sayvis.model.MissionStatus
 import com.example.sayvis.model.OpportunityStatus
 import com.example.sayvis.ui.components.LocalTranslation
 import com.example.sayvis.ui.screens.AwareScreen
+import com.example.sayvis.ui.screens.AgentScreen
+import com.example.sayvis.ui.screens.ArenaAgentScreen
+import com.example.sayvis.ui.screens.DigitalMirrorScreen
+import com.example.sayvis.ui.screens.RobotScreen
+import com.example.sayvis.ui.screens.AvatarListenScreen
 import com.example.sayvis.ui.screens.ChatScreen
+import com.example.sayvis.ui.screens.ConnectScreen
 import com.example.sayvis.ui.screens.HomeScreen
 import com.example.sayvis.ui.screens.MissionsScreen
 import com.example.sayvis.ui.screens.ScriptsScreen
 import com.example.sayvis.ui.screens.SecurityDevicesScreen
 import com.example.sayvis.ui.screens.SettingsScreen
-import com.example.sayvis.ui.screens.SimulationTradingScreen
+import com.example.sayvis.ui.screens.LifeSimulationScreen
 import com.example.sayvis.ui.screens.ToolCounts
 import com.example.sayvis.ui.screens.ToolsScreen
-import com.example.sayvis.ui.screens.TradingGatewayScreen
 import com.example.sayvis.ui.screens.UicScreen
 import com.example.sayvis.ui.theme.SayvisAmberWarning
 import com.example.sayvis.ui.theme.SayvisBorder
@@ -79,6 +84,8 @@ import com.example.sayvis.ui.theme.SayvisSilverMuted
 import com.example.sayvis.ui.theme.SayvisSurface
 import com.example.sayvis.ui.theme.SayvisSurfaceVariant
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
  * Application shell.
@@ -96,7 +103,7 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
     val isPersian by viewModel.isPersian.collectAsState()
     val currentScreen by viewModel.currentScreen.collectAsState()
     val emergencyLockActive by viewModel.emergencyLockActive.collectAsState()
-    val forceOfflineMode by viewModel.forceOfflineMode.collectAsState()
+    // SAYVIS is always online — no offline toggle (Sovereign Core always connected)
     val avatarState by viewModel.avatarState.collectAsState()
     val contextSnapshot by viewModel.contextSnapshot.collectAsState()
     val ownerAccount by viewModel.ownerAccount.collectAsState()
@@ -111,16 +118,35 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
     val devices by viewModel.devices.collectAsState()
     val auditEvents by viewModel.auditEvents.collectAsState()
 
-    val gatewayState by viewModel.gatewayState.collectAsState()
-    val gatewayBusy by viewModel.gatewayBusy.collectAsState()
-    val lastOrder by viewModel.lastOrder.collectAsState()
     val scripts by viewModel.scripts.collectAsState()
     val lastScriptRun by viewModel.lastScriptRun.collectAsState()
 
     val probe by viewModel.probe.collectAsState()
     val isProbing by viewModel.isProbing.collectAsState()
+    val listenLevel by com.example.sayvis.voice.ListenBus.level.collectAsState()
+    val connectivity by viewModel.connectivity.collectAsState()
+    val sportsSuggestions: List<com.example.sayvis.ai.SearchTasteEngine.Suggestion> by viewModel.sportsSuggestions.collectAsState()
+    val recentSearchCount = viewModel.recentSearches().size
+    val netSpeed by viewModel.netSpeed.collectAsState()
+    val statusCode by viewModel.statusCode.collectAsState()
+    val chatThinking by viewModel.chatThinking.collectAsState()
+    val missionAgentBusy by viewModel.missionAgentBusy.collectAsState()
+    val missionAgentSteps by viewModel.missionAgentSteps.collectAsState()
+    val missionAgentResult by viewModel.missionAgentResult.collectAsState()
+    val gitHits by viewModel.gitHits.collectAsState()
+    val gitBusy by viewModel.gitBusy.collectAsState()
+    val gitMessage by viewModel.gitMessage.collectAsState()
+    val integrations by viewModel.integrations.collectAsState()
+
+    val statusChipText = remember(statusCode, isPersian) {
+        "کد ${com.example.sayvis.i18n.PersianFormat.digits(statusCode.code.code, isPersian)} · ${statusCode.code.label(isPersian)}"
+    }
+    val speedText = netSpeed?.let { com.example.sayvis.i18n.PersianFormat.digits("%.1f".format(it.mbps), isPersian) } ?: "—"
+    var importedNote by remember { mutableStateOf("") }
 
     val strings = remember(isPersian) { SayvisStrings.of(isPersian) }
+
+    LaunchedEffect(Unit) { viewModel.maybeAutoConnectScreen() }
     val layoutDirection = if (isPersian && settings.localization.forceRtlForPersian) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     CompositionLocalProvider(
@@ -174,20 +200,15 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         }
                     },
                     actions = {
-                        // Offline mode toggle
-                        IconButton(
-                            onClick = { viewModel.toggleOfflineMode() },
+                        // SAYVIS Sovereign Core — always online (no offline mode exists)
+                        Icon(
+                            imageVector = Icons.Default.Wifi,
+                            contentDescription = if (isPersian) "همیشه متصل — هستهٔ حاکم فعال" else "Always online — Sovereign Core active",
+                            tint = SayvisGreenSuccess,
                             modifier = Modifier
-                                .size(36.dp)
-                                .testTag("toggle_offline_button")
-                        ) {
-                            Icon(
-                                imageVector = if (forceOfflineMode) Icons.Default.WifiOff else Icons.Default.Wifi,
-                                contentDescription = strings.offlineMode,
-                                tint = if (forceOfflineMode) SayvisAmberWarning else SayvisGreenSuccess,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                                .size(18.dp)
+                                .testTag("always_online_indicator")
+                        )
 
                         Spacer(modifier = Modifier.width(2.dp))
 
@@ -307,6 +328,8 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                 when (currentScreen) {
                     SayvisScreen.HOME -> HomeScreen(
                         avatarState = avatarState,
+                        visualStyle = settings.visualStyle,
+                        listenLevel = listenLevel,
                         contextSnapshot = contextSnapshot,
                         activeMission = missions.firstOrNull { it.status == MissionStatus.ACTIVE },
                         pendingOpportunities = awareOpportunities.filter { it.status == OpportunityStatus.PENDING },
@@ -317,14 +340,40 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onSendMessage = { viewModel.sendMessage(it) },
                         onApproveOpportunity = { viewModel.approveOpportunity(it) },
                         onDismissOpportunity = { viewModel.dismissOpportunity(it) },
-                        onToggleEmergencyLock = { viewModel.toggleEmergencyLock() }
+                        onToggleEmergencyLock = { viewModel.toggleEmergencyLock() },
+                        online = true, // SAYVIS always online
+                        onToggleOnline = { viewModel.toggleOfflineMode() },
+                        speedText = speedText,
+                        statusChipText = statusChipText,
+                        onRefreshSpeed = { viewModel.refreshSpeedNow() }
                     )
 
                     SayvisScreen.ASSISTANT -> ChatScreen(
                         messages = chatMessages,
                         avatarState = avatarState,
+                        visualStyle = settings.visualStyle,
+                        listenLevel = listenLevel,
                         isPersian = isPersian,
-                        onSendMessage = { viewModel.sendMessage(it) }
+                        onSendMessage = { viewModel.sendMessage(it) },
+                        pendingAction = viewModel.pendingAction.collectAsState().value,
+                        onApproveAction = { viewModel.approvePendingAction() },
+                        onDismissAction = { viewModel.dismissPendingAction() },
+                        voiceListening = viewModel.voiceListening.collectAsState().value,
+                        thinking = chatThinking,
+                        voiceAvailable = viewModel.voiceAvailable,
+                        brainOptions = listOf(
+                            "AUTO" to (if (isPersian) strings.brainAuto else "Auto"),
+                            "GEMINI" to "Gemini",
+                            "GROQ" to "Groq",
+                            "OPENAI" to "ChatGPT",
+                            "XAI" to "Grok",
+                            "OPENROUTER" to "OpenRouter",
+                            "LOCAL" to (if (isPersian) "محلی" else "Local")
+                        ),
+                        activeBrain = settings.assistantBrain,
+                        activeBrainNote = viewModel.brainNoteFor(settings),
+                        onBrainPick = { viewModel.pickAssistantBrain(it) },
+                        onVoiceInput = { viewModel.startVoiceInput() }
                     )
 
                     SayvisScreen.TOOLS -> ToolsScreen(
@@ -334,25 +383,27 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                             uicAttributes = uicAttributes.size,
                             devices = devices.count { it.isTrusted && !it.isRevoked },
                             scripts = scripts.size,
-                            gatewayConnected = gatewayState.isConnected,
                             persianDigits = settings.localization.persianDigits
                         ),
                         isPersian = isPersian,
                         onNavigate = { viewModel.navigateTo(it) }
                     )
 
+                    SayvisScreen.CONNECT -> ConnectScreen(viewModel = viewModel)
                     SayvisScreen.SETTINGS -> SettingsScreen(
                         settings = settings,
                         onSettingsChange = { next -> viewModel.updateSettings { next } },
                         probe = probe,
                         isProbing = isProbing,
-                        gatewayState = gatewayState,
                         scriptCount = scripts.size,
                         vaultHardwareBacked = viewModel.vaultHardwareBacked,
                         translationCacheSize = viewModel.translationCacheSize,
-                        appVersion = "1.1.0",
+                        appVersion = com.example.BuildConfig.VERSION_NAME,
                         onTestConnection = { viewModel.testAiConnection() },
-                        onOpenGateway = { viewModel.navigateTo(SayvisScreen.GATEWAY) },
+                        onGoogleSignIn = { viewModel.beginGoogleSignIn() },
+                        onGoogleSignOut = { viewModel.googleSignOut() },
+                        onSetGoogleRequireSignIn = { viewModel.setGoogleRequireSignIn(it) },
+                        onOpenConnect = { viewModel.openConnectCenter() },
                         onOpenScripts = { viewModel.navigateTo(SayvisScreen.SCRIPTS) },
                         onClearTranslationCache = { viewModel.clearTranslationCache() },
                         onResetAll = { viewModel.resetAllSettings() },
@@ -364,7 +415,11 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         missions = missions,
                         isPersian = isPersian,
                         onToggleTask = { missionId, taskId, completed -> viewModel.toggleMissionTask(missionId, taskId, completed) },
-                        onAddMission = { mission -> coroutineScope.launch { viewModel.repository.addMission(mission) } }
+                        onAddMission = { mission -> coroutineScope.launch { viewModel.repository.addMission(mission) } },
+                        agentBusy = missionAgentBusy,
+                        agentSteps = missionAgentSteps,
+                        agentResult = missionAgentResult,
+                        onRunAgent = { viewModel.runMissionAgent(it) }
                     )
 
                     SayvisScreen.UIC -> UicScreen(
@@ -375,7 +430,8 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onDeleteAttribute = { viewModel.deleteUicAttribute(it) },
                         onAddAttribute = { category, title, key, value ->
                             viewModel.addCustomUicAttribute(category, title, key, value)
-                        }
+                        },
+                        onQuickNote = { viewModel.addQuickNote(it) }
                     )
 
                     SayvisScreen.AWARE -> {
@@ -390,7 +446,12 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                             persianDigits = settings.localization.persianDigits,
                             onApproveOpportunity = { viewModel.approveOpportunity(it) },
                             onDismissOpportunity = { viewModel.dismissOpportunity(it) },
-                            onRunScan = { viewModel.runAwareScan() }
+                            onRunScan = { viewModel.runAwareScan() },
+                            sportsSuggestions = sportsSuggestions,
+                            tasteSearchCount = recentSearchCount,
+                            onImportTaste = { blob ->
+                                importedNote = viewModel.importSearchTaste(blob).toString()
+                            }
                         )
                     }
 
@@ -416,38 +477,9 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onCompletePairing = { name, type, fp, proof -> viewModel.completePairing(name, type, fp, proof) }
                     )
 
-                    SayvisScreen.TRADING -> SimulationTradingScreen(
+                    SayvisScreen.SIMULATION -> LifeSimulationScreen(
                         lifeScenarios = viewModel.lifeScenarios,
-                        tradingGate = viewModel.tradingGate,
-                        litSignals = viewModel.litSignals,
-                        isPersian = isPersian,
-                        initialTab = 1
-                    )
-
-                    SayvisScreen.SIMULATION -> SimulationTradingScreen(
-                        lifeScenarios = viewModel.lifeScenarios,
-                        tradingGate = viewModel.tradingGate,
-                        litSignals = viewModel.litSignals,
-                        isPersian = isPersian,
-                        initialTab = 0
-                    )
-
-                    SayvisScreen.GATEWAY -> TradingGatewayScreen(
-                        profile = settings.trading,
-                        state = gatewayState,
-                        lastOrder = lastOrder,
-                        isBusy = gatewayBusy,
-                        emergencyLockActive = emergencyLockActive,
-                        persianDigits = settings.localization.persianDigits,
-                        isPersian = isPersian,
-                        onConnect = { viewModel.connectGateway(it) },
-                        onDisconnect = { viewModel.disconnectGateway() },
-                        onTest = { viewModel.testGateway(it) },
-                        onSaveProfile = { viewModel.saveGatewayProfile(it) },
-                        onRefresh = { viewModel.refreshGateway() },
-                        onExecutionModeChange = { viewModel.changeExecutionMode(it) },
-                        onPlaceOrder = { viewModel.placeOrder(it) },
-                        onClosePosition = { viewModel.closePosition(it) }
+                        isPersian = isPersian
                     )
 
                     SayvisScreen.SCRIPTS -> ScriptsScreen(
@@ -460,7 +492,35 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onSave = { viewModel.saveScript(it) },
                         onDelete = { viewModel.deleteScript(it) },
                         onToggleEnabled = { id, enabled -> viewModel.toggleScript(id, enabled) },
-                        onAskAssistant = { viewModel.askAssistantToScript(it) }
+                        onAskAssistant = { viewModel.askAssistantToScript(it) },
+                        gitHits = gitHits,
+                        gitBusy = gitBusy,
+                        gitMessage = gitMessage,
+                        integrations = integrations,
+                        onGitScan = { viewModel.scanGithub(it) },
+                        onIntegrate = { viewModel.stageIntegrations(it) },
+                        onRemoveIntegration = { viewModel.removeIntegration(it) }
+                    )
+
+                    SayvisScreen.AVATAR -> AvatarListenScreen(
+                        isPersian = isPersian,
+                        persianDigits = settings.localization.persianDigits
+                    )
+
+                    SayvisScreen.AGENT -> AgentScreen(viewModel = viewModel)
+                    SayvisScreen.ARENA_AGENT -> ArenaAgentScreen(viewModel = viewModel)
+                    SayvisScreen.MIRROR -> DigitalMirrorScreen()
+
+                    SayvisScreen.ROBOT -> RobotScreen(
+                        avatarState = avatarState,
+                        listenLevel = listenLevel,
+                        connectivity = connectivity,
+                        isPersian = isPersian,
+                        onRefreshConnectivity = { viewModel.refreshConnectivity() },
+                        onAskAssistant = { message ->
+                            viewModel.navigateTo(SayvisScreen.ASSISTANT)
+                            viewModel.sendMessage(message)
+                        }
                     )
                 }
             }

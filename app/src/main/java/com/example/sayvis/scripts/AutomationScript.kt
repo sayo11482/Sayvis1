@@ -5,9 +5,14 @@ enum class ScriptTrigger(val labelFa: String, val labelEn: String) {
     MANUAL("اجرای دستی", "Manual run"),
     CONTEXT_CHANGE("تغییر وضعیت سیستم", "System context change"),
     SCHEDULE("زمان‌بندی‌شده", "Scheduled"),
-    MARKET("رویداد بازار", "Market event");
+    // Retained only to decode existing owner scripts; never offered or executed.
+    MARKET("رویداد قدیمی (غیرفعال)", "Legacy trigger (disabled)");
 
     fun label(isPersian: Boolean) = if (isPersian) labelFa else labelEn
+
+    companion object {
+        val available: List<ScriptTrigger> = listOf(MANUAL, CONTEXT_CHANGE, SCHEDULE)
+    }
 }
 
 /** One authored automation. Persisted by [ScriptStore]. */
@@ -32,10 +37,9 @@ data class AutomationScript(
 /**
  * A side effect the script *wants* to happen.
  *
- * The interpreter never performs I/O itself. It returns effects, and the caller runs
- * them through the Zero-Trust permission engine — exactly like every other SAYVIS
- * action proposal. A script can therefore never touch the network, the wallet or the
- * kill-switch on its own.
+ * The interpreter never performs I/O itself. The caller handles effects after a
+ * successful run; webhook dispatch checks automation and the emergency lock but
+ * does not ask for a separate confirmation for each send.
  */
 sealed class ScriptEffect {
     data class Notify(val message: String) : ScriptEffect()
@@ -44,7 +48,6 @@ sealed class ScriptEffect {
     data class Webhook(val url: String, val payload: String) : ScriptEffect()
     data class SetVariable(val name: String, val value: ScriptValue) : ScriptEffect()
     data class Block(val reason: String) : ScriptEffect()
-    data class SetExecutionMode(val modeName: String) : ScriptEffect()
 }
 
 /** Runtime value produced by the expression evaluator. */
@@ -88,18 +91,19 @@ data class ScriptContext(
     val cognitiveLoad: String = "OPTIMAL",
     val hourOfDay: Int = 12,
     val minuteOfHour: Int = 0,
-    val quotes: Map<String, Double> = emptyMap(),
-    val accountBalance: Double = 0.0,
-    val accountEquity: Double = 0.0,
-    val dailyPnl: Double = 0.0,
     val variables: Map<String, ScriptValue> = emptyMap()
 ) {
-    /** Resolves a dotted variable path such as `quote.EURUSD.bid` or `$myVar`. */
+    /** Resolves a dotted variable path such as `mission.active` or `$myVar`. */
     fun resolve(path: String): ScriptValue {
         val clean = path.trim().removePrefix("$")
+        val parts = clean.split('.')
+        // These former context namespaces are retired, even if a caller supplies
+        // a variable with the same name. Never substitute stale trading data.
+        if (parts[0].equals("account", ignoreCase = true) || parts[0].equals("quote", ignoreCase = true)) {
+            return ScriptValue.Nothing
+        }
         if (variables.containsKey(clean)) return variables[clean] ?: ScriptValue.Nothing
 
-        val parts = clean.split('.')
         return when (parts[0].lowercase()) {
             "battery" -> if (parts.size > 1 && parts[1] == "charging") ScriptValue.Bool(isCharging) else ScriptValue.Num(batteryPercent.toDouble())
             "network" -> ScriptValue.Bool(networkOnline)
@@ -114,27 +118,6 @@ data class ScriptContext(
             "time" -> when (parts.getOrNull(1)) {
                 "minute" -> ScriptValue.Num(minuteOfHour.toDouble())
                 else -> ScriptValue.Num(hourOfDay.toDouble())
-            }
-            "account" -> when (parts.getOrNull(1)) {
-                "equity" -> ScriptValue.Num(accountEquity)
-                "profit", "pnl" -> ScriptValue.Num(dailyPnl)
-                else -> ScriptValue.Num(accountBalance)
-            }
-            "quote" -> {
-                val symbol = parts.getOrNull(1)?.uppercase() ?: ""
-                val field = parts.getOrNull(2) ?: "bid"
-                val base = quotes[symbol]
-                if (base == null) {
-                    ScriptValue.Nothing
-                } else {
-                    ScriptValue.Num(
-                        when (field.lowercase()) {
-                            "ask" -> base * 1.00008
-                            "change" -> 0.0
-                            else -> base
-                        }
-                    )
-                }
             }
             else -> ScriptValue.Nothing
         }

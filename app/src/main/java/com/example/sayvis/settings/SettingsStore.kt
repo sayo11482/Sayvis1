@@ -10,10 +10,9 @@ import org.json.JSONObject
 /**
  * Reactive, persisted owner settings.
  *
- * Non-secret values live in a JSON blob in SharedPreferences. Secrets (AI API keys,
- * broker password, bridge tokens) live in [SecureVault] and are merged back into the
- * in-memory [AppSettings] at load time, so the rest of the app can read a single
- * consistent object without ever touching storage details.
+ * Non-secret values live in a JSON blob in SharedPreferences. SAYVIS secrets live in
+ * [SecureVault]. Legacy separated-project fields are retained opaquely in their old
+ * slots; this app neither reads the old credentials nor interprets those fields.
  */
 class SettingsStore private constructor(context: Context) {
 
@@ -36,11 +35,15 @@ class SettingsStore private constructor(context: Context) {
 
     fun current(): AppSettings = _settings.value
 
-    /** Applies [mutator] and persists the result atomically. */
+    /**
+     * Serializes updates on this store and schedules persistence before publishing.
+     * Vault and preferences are separate stores, not a crash-atomic transaction.
+     */
+    @Synchronized
     fun update(mutator: (AppSettings) -> AppSettings): AppSettings {
         val next = mutator(_settings.value)
-        _settings.value = next
         persist(next)
+        _settings.value = next
         return next
     }
 
@@ -52,11 +55,7 @@ class SettingsStore private constructor(context: Context) {
 
     fun setProvider(provider: AiProviderKind) = update { it.copy(ai = it.ai.copy(provider = provider)) }
 
-    fun setForceOffline(enabled: Boolean) = update { it.copy(forceOfflineMode = enabled) }
-
     fun setEmergencyLock(active: Boolean) = update { it.copy(emergencyLockActive = active) }
-
-    fun setExecutionMode(mode: TradingExecutionMode) = update { it.copy(trading = it.trading.copy(executionMode = mode)) }
 
     fun setAppearance(mode: AppearanceMode) = update { it.copy(appearance = mode) }
 
@@ -82,45 +81,56 @@ class SettingsStore private constructor(context: Context) {
         // Merge secrets back in from the vault.
         val ai = base.ai.copy(
             geminiApiKey = getSecret(SecretKey.GEMINI_API_KEY),
+            deepSeekApiKey = getSecret(SecretKey.DEEPSEEK_API_KEY),
             openRouterApiKey = getSecret(SecretKey.OPENROUTER_API_KEY),
             groqApiKey = getSecret(SecretKey.GROQ_API_KEY),
+            openAiApiKey = getSecret(SecretKey.OPENAI_API_KEY),
+            xaiApiKey = getSecret(SecretKey.XAI_API_KEY),
             customApiKey = getSecret(SecretKey.CUSTOM_API_KEY)
         )
-        val trading = base.trading.copy(
-            password = getSecret(SecretKey.MT_PASSWORD),
-            bridgeToken = getSecret(SecretKey.MT_BRIDGE_TOKEN)
-        )
-        return base.copy(ai = ai, trading = trading)
+        return base.copy(ai = ai)
     }
 
     private fun persist(settings: AppSettings) {
-        // Secrets are stripped from the JSON blob and pushed to the vault instead.
-        putSecret(SecretKey.GEMINI_API_KEY, settings.ai.geminiApiKey)
-        putSecret(SecretKey.OPENROUTER_API_KEY, settings.ai.openRouterApiKey)
-        putSecret(SecretKey.GROQ_API_KEY, settings.ai.groqApiKey)
-        putSecret(SecretKey.CUSTOM_API_KEY, settings.ai.customApiKey)
-        putSecret(SecretKey.MT_PASSWORD, settings.trading.password)
-        putSecret(SecretKey.MT_BRIDGE_TOKEN, settings.trading.bridgeToken)
-
+        // Parse the existing blob before writing anything; malformed legacy data must
+        // never be silently replaced by defaults on an unrelated settings update.
         val redacted = settings.copy(
             ai = settings.ai.copy(
-                geminiApiKey = "", openRouterApiKey = "", groqApiKey = "", customApiKey = ""
+                geminiApiKey = "", deepSeekApiKey = "", openRouterApiKey = "", groqApiKey = "",
+                openAiApiKey = "", xaiApiKey = "", customApiKey = ""
             ),
-            trading = settings.trading.copy(password = "", bridgeToken = "")
+            linked = settings.linked.copy(linkedSites = "")
         )
-        prefs.edit().putString(KEY_SETTINGS_JSON, encode(redacted)).apply()
+        val encoded = encode(redacted)
+        putSecret(SecretKey.GEMINI_API_KEY, settings.ai.geminiApiKey)
+        putSecret(SecretKey.DEEPSEEK_API_KEY, settings.ai.deepSeekApiKey)
+        putSecret(SecretKey.OPENROUTER_API_KEY, settings.ai.openRouterApiKey)
+        putSecret(SecretKey.GROQ_API_KEY, settings.ai.groqApiKey)
+        putSecret(SecretKey.OPENAI_API_KEY, settings.ai.openAiApiKey)
+        putSecret(SecretKey.XAI_API_KEY, settings.ai.xaiApiKey)
+        putSecret(SecretKey.CUSTOM_API_KEY, settings.ai.customApiKey)
+        putSecret(SecretKey.LINKED_SITES, settings.linked.linkedSites)
+        // Old vault slots are intentionally untouched, including during reset.
+        prefs.edit().putString(KEY_SETTINGS_JSON, encoded).apply()
     }
 
-    private fun encode(s: AppSettings): String = JSONObject().apply {
+    /** Preserve unknown/legacy top-level fields without interpreting them. */
+    private fun existingSettingsJson(): JSONObject {
+        val raw = prefs.getString(KEY_SETTINGS_JSON, null)
+        return if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw)
+    }
+
+    private fun encode(s: AppSettings): String = existingSettingsJson().apply {
         put("schema", s.settingsSchemaVersion)
         put("appearance", s.appearance.name)
-        put("forceOffline", s.forceOfflineMode)
         put("emergencyLock", s.emergencyLockActive)
         put("requireConfirmHighRisk", s.requireConfirmationForHighRisk)
         put("keepAuditLog", s.keepAuditLogOnDevice)
         put("runScripts", s.runAutomationScripts)
         put("haptics", s.hapticFeedback)
         put("compactNav", s.compactBottomNav)
+        put("visualStyle", s.visualStyle.name)
+        put("roboticVoice", s.roboticVoiceReplies)
         put("onboardingDone", s.onboardingCompleted)
 
         put("loc", JSONObject().apply {
@@ -134,8 +144,14 @@ class SettingsStore private constructor(context: Context) {
         put("ai", JSONObject().apply {
             put("provider", s.ai.provider.name)
             put("geminiModel", s.ai.geminiModel)
+            put("aiLinkedOnce", s.ai.aiLinkedOnce)
+            put("aiLinkedAt", s.ai.aiLinkedAt)
+            put("aiLinkedModel", s.ai.aiLinkedModel)
+            put("deepSeekModel", s.ai.deepSeekModel)
             put("openRouterModel", s.ai.openRouterModel)
             put("groqModel", s.ai.groqModel)
+            put("openAiModel", s.ai.openAiModel)
+            put("xaiModel", s.ai.xaiModel)
             put("customBaseUrl", s.ai.customBaseUrl)
             put("customModel", s.ai.customModel)
             put("persona", s.ai.systemPersona)
@@ -145,41 +161,42 @@ class SettingsStore private constructor(context: Context) {
             put("forceLang", s.ai.forceResponseLanguage)
         })
 
-        put("mt", JSONObject().apply {
-            val t = s.trading
-            put("id", t.id)
-            put("name", t.profileName)
-            put("bridge", t.bridgeKind.name)
-            put("version", t.terminalVersion.name)
-            put("accountType", t.accountType.name)
-            put("broker", t.brokerName)
-            put("server", t.serverAddress)
-            put("login", t.login)
-            put("bridgeUrl", t.bridgeUrl)
-            put("execMode", t.executionMode.name)
-            put("maxLoss", t.maxDailyLossUsd)
-            put("maxLot", t.maxLotSize)
-            put("autoClose", t.autoCloseOnDrawdown)
-            put("enabled", t.enabled)
+        put("evolutionBacklog", s.evolutionBacklog)
+        put("assistantBrain", s.assistantBrain)
+        put("searchTaste", s.searchTasteJson)
+        put("bizDirectory", s.bizDirectoryJson)
+        put("linked", JSONObject().apply {
+            put("instagramHandle", s.linked.instagramHandle)
         })
+
+        put("google", JSONObject().apply {
+            put("clientId", s.google.clientId)
+            put("email", s.google.email)
+            put("name", s.google.displayName)
+            put("photo", s.google.pictureUrl)
+            put("signedInAt", s.google.signedInAtEpochMs)
+            put("scopes", s.google.grantedScopes)
+            put("requireSignIn", s.google.requireSignInAtLaunch)
+        })
+
     }.toString()
 
     private fun decode(raw: String): AppSettings {
         val root = JSONObject(raw)
         val loc = root.optJSONObject("loc") ?: JSONObject()
         val ai = root.optJSONObject("ai") ?: JSONObject()
-        val mt = root.optJSONObject("mt") ?: JSONObject()
 
         return AppSettings(
-            settingsSchemaVersion = root.optInt("schema", 3),
+            settingsSchemaVersion = root.optInt("schema", 4),
             appearance = enumOr(root.optString("appearance"), AppearanceMode.DARK_SPACE),
-            forceOfflineMode = root.optBoolean("forceOffline", false),
             emergencyLockActive = root.optBoolean("emergencyLock", false),
             requireConfirmationForHighRisk = root.optBoolean("requireConfirmHighRisk", true),
             keepAuditLogOnDevice = root.optBoolean("keepAuditLog", true),
             runAutomationScripts = root.optBoolean("runScripts", true),
             hapticFeedback = root.optBoolean("haptics", true),
             compactBottomNav = root.optBoolean("compactNav", true),
+            visualStyle = enumOr(root.optString("visualStyle"), AiVisualStyle.GEOMETRIC),
+            roboticVoiceReplies = root.optBoolean("roboticVoice", true),
             onboardingCompleted = root.optBoolean("onboardingDone", false),
             localization = LocalizationSettings(
                 language = enumOr(loc.optString("language"), AppLanguage.PERSIAN),
@@ -190,9 +207,16 @@ class SettingsStore private constructor(context: Context) {
             ),
             ai = AiSettings(
                 provider = enumOr(ai.optString("provider"), AiProviderKind.LOCAL),
-                geminiModel = ai.optString("geminiModel", "gemini-2.5-flash"),
+                geminiModel = ai.optString("geminiModel", "gemini-3.6-flash")
+                    .let { stored -> if (stored == "gemini-2.5-flash") "gemini-3.6-flash" else stored }, // retired-model migration
+                aiLinkedOnce = ai.optBoolean("aiLinkedOnce", false),
+                aiLinkedAt = ai.optLong("aiLinkedAt", 0),
+                aiLinkedModel = ai.optString("aiLinkedModel", ""),
+                deepSeekModel = ai.optString("deepSeekModel", "deepseek-chat"),
                 openRouterModel = ai.optString("openRouterModel", "anthropic/claude-3.5-sonnet"),
                 groqModel = ai.optString("groqModel", "llama-3.3-70b-versatile"),
+                openAiModel = ai.optString("openAiModel", "gpt-4o-mini"),
+                xaiModel = ai.optString("xaiModel", "grok-3-mini"),
                 customBaseUrl = ai.optString("customBaseUrl", ""),
                 customModel = ai.optString("customModel", ""),
                 systemPersona = ai.optString("persona", ""),
@@ -201,31 +225,46 @@ class SettingsStore private constructor(context: Context) {
                 timeoutSeconds = ai.optInt("timeout", 25),
                 forceResponseLanguage = ai.optBoolean("forceLang", true)
             ),
-            trading = MtGatewayProfile(
-                id = mt.optString("id", "mt_primary"),
-                profileName = mt.optString("name", ""),
-                bridgeKind = enumOr(mt.optString("bridge"), MtBridgeKind.METAAPI),
-                terminalVersion = enumOr(mt.optString("version"), MtTerminalVersion.MT5),
-                accountType = enumOr(mt.optString("accountType"), MtAccountType.DEMO),
-                brokerName = mt.optString("broker", ""),
-                serverAddress = mt.optString("server", ""),
-                login = mt.optString("login", ""),
-                bridgeUrl = mt.optString("bridgeUrl", ""),
-                executionMode = enumOr(mt.optString("execMode"), TradingExecutionMode.PAPER_SIMULATION),
-                maxDailyLossUsd = mt.optDouble("maxLoss", 50.0),
-                maxLotSize = mt.optDouble("maxLot", 0.10),
-                autoCloseOnDrawdown = mt.optBoolean("autoClose", true),
-                enabled = mt.optBoolean("enabled", false)
-            )
+            evolutionBacklog = root.optString("evolutionBacklog", ""),
+            assistantBrain = root.optString("assistantBrain", "AUTO"),
+            searchTasteJson = root.optString("searchTaste", ""),
+            bizDirectoryJson = root.optString("bizDirectory", ""),
+            linked = run {
+                val l = root.optJSONObject("linked") ?: JSONObject()
+                LinkedAccountSettings(
+                    instagramHandle = l.optString("instagramHandle", ""),
+                    linkedSites = getSecret(SecretKey.LINKED_SITES)
+                )
+            },
+            google = run {
+                val g = root.optJSONObject("google") ?: JSONObject()
+                GoogleAccountSettings(
+                    clientId = g.optString("clientId", ""),
+                    email = g.optString("email", ""),
+                    displayName = g.optString("name", ""),
+                    pictureUrl = g.optString("photo", ""),
+                    signedInAtEpochMs = g.optLong("signedInAt", 0L),
+                    grantedScopes = g.optString("scopes", ""),
+                    requireSignInAtLaunch = g.optBoolean("requireSignIn", false)
+                )
+            },
         )
     }
 
     private inline fun <reified T : Enum<T>> enumOr(raw: String?, fallback: T): T =
         if (raw.isNullOrBlank()) fallback else runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
 
-    /** Factory for wiping every owner-configured value (keeps audit log intact). */
+    /** Reset SAYVIS preferences without deleting the separated project's old data. */
+    @Synchronized
     fun resetToDefaults() {
-        prefs.edit().clear().apply()
+        val old = existingSettingsJson() // fail closed if the old blob is malformed
+        val preserved = JSONObject()
+        LEGACY_KEYS.forEach { key -> if (old.has(key)) preserved.put(key, old.get(key)) }
+        val editor = prefs.edit().clear()
+        if (preserved.length() != 0) editor.putString(KEY_SETTINGS_JSON, preserved.toString())
+        editor.apply()
+        // SecretKey contains only SAYVIS-owned slots. Unreferenced historical slots
+        // remain in the vault; no old credential is read, copied, or deleted here.
         SecretKey.entries.forEach { vault.remove(it.vaultKey) }
         _settings.value = AppSettings()
         _connectionProbe.value = null
@@ -233,6 +272,9 @@ class SettingsStore private constructor(context: Context) {
 
     companion object {
         private const val KEY_SETTINGS_JSON = "settings_json_v3"
+        // On ordinary writes all unknown fields are preserved. On an explicit reset,
+        // retain only these historical project-specific fields.
+        private val LEGACY_KEYS = listOf("mt", "tradeAuto", "tradeTuning", "tvAutoLogin")
 
         @Volatile
         private var INSTANCE: SettingsStore? = null
@@ -248,10 +290,13 @@ class SettingsStore private constructor(context: Context) {
 enum class SecretKey(val vaultKey: String, val labelFa: String, val labelEn: String) {
     GEMINI_API_KEY("sec_gemini_key", "کلید API گوگل جمینای", "Google Gemini API key"),
     OPENROUTER_API_KEY("sec_openrouter_key", "کلید API اوپن‌روتر", "OpenRouter API key"),
+    DEEPSEEK_API_KEY("sec_deepseek_key", "کلید API دیپ‌سیک (بدون تحریم)", "DeepSeek API key (Iran-friendly)"),
     GROQ_API_KEY("sec_groq_key", "کلید API گروک", "Groq API key"),
-    CUSTOM_API_KEY("sec_custom_key", "کلید سرویس دلخواه", "Custom service key"),
-    MT_PASSWORD("sec_mt_password", "رمز حساب متاتریدر", "MetaTrader account password"),
-    MT_BRIDGE_TOKEN("sec_mt_token", "توکن پل ارتباطی", "Bridge / gateway token");
+    OPENAI_API_KEY("sec_openai_key", "کلید API چت‌جی‌پی‌تی", "ChatGPT / OpenAI API key"),
+    XAI_API_KEY("sec_xai_key", "کلید API گراک", "Grok / xAI API key"),
+    GOOGLE_REFRESH_TOKEN("sec_google_refresh", "توکن تازه‌سازی گوگل", "Google refresh token"),
+    LINKED_SITES("sec_linked_sites", "نشست حساب‌های متصل", "Linked site sessions"),
+    CUSTOM_API_KEY("sec_custom_key", "کلید سرویس دلخواه", "Custom service key");
 
     fun label(isPersian: Boolean): String = if (isPersian) labelFa else labelEn
 }

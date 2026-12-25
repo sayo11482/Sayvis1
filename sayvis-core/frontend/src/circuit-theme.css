@@ -1,0 +1,206 @@
+/* SAYVIS circuit theme: quiet black surfaces, violet traces and a soft rose accent.
+   The decorative SVG is local, has no network dependency and never intercepts input. */
+:root {
+  /* Also initializes Astryx light-dark() when Vite lowers it for older targets. */
+  color-scheme: dark;
+  color: #f6f1fa;
+  background: #09070e;
+  --bg: #09070e;
+  --panel: #14101b;
+  --border: #382b40;
+  --muted: #b2a8b8;
+  --faint: #837789;
+  --purple: #c8a5f6;
+  --light: #f2dced;
+  --pink: #e7afcf;
+}
+body { background: #09070e; }
+::selection { background: #a67bc577; color: #fff; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline-color: #ecc0df;
+}
+input, textarea, select { background: #100c15; border-color: #3d3045; color: #f8f2fa; }
+input::placeholder, textarea::placeholder { color: #968a9e; }
+input:focus, textarea:focus, select:focus { border-color: #d4a6dd; box-shadow: 0 0 0 3px #d4a6dd20; }
+.button-primary, .voice-primary {
+  background: linear-gradient(115deg, #d5b2f2 0%, #e9b9d4 100%);
+  color: #25132b;
+  box-shadow: 0 7px 22px #b37bd42b;
+}
+.button-primary:not(:disabled):hover, .voice-primary:not(:disabled):hover { background: linear-gradient(115deg, #e3caf8, #f4cfdf); }
+.button-light { background: #f3dce9; color: #2c1830; }
+.button-subtle { background: #2a2031; border-color: #4b3951; color: #edd8eb; }
+.button-quiet { color: #d4c7d4; border-color: #514052; }
+.brand-mark { background: linear-gradient(145deg, #be8cdd, #815eac); box-shadow: inset 0 1px #ffffff4a, 0 6px 20px #bd83d426; }
+.eyebrow, .section-eyebrow { color: #d2a9d7; }
+.mini-dot { background: #d7a4d7; box-shadow: 0 0 9px #e2a9d188; }
+
+/* Shell and navigation */
+.app-layout {
+  background: radial-gradient(ellipse at 64% -5%, #2a1833 0, transparent 42%), #09070e;
+}
+.sidebar {
+  background: linear-gradient(175deg, #100b17f5, #0d0a10f9), url('./assets/circuit-pattern.svg') right top / 520px auto no-repeat;
+  border-color: #35273a;
+}
+.sidebar-brand strong, .auth-brand strong { letter-spacing: .18em; }
+.sidebar-brand small, .auth-brand small { color: #a695a8; }
+.nav-heading { color: #a698aa; }
+.nav-heading span { color: #77647a; }
+.nav-link { color: #c4b8c6; }
+.nav-link:hover { background: #d9a7df0c; color: #fff5ff; }
+.nav-link.active { background: linear-gradient(90deg, #e7a5ce18, #a76bd420); color: #f0d8ee; }
+.nav-link.active:before { background: #e5b1d5; box-shadow: 0 0 12px #dfa3d5aa; }
+.active-mark { background: #e2abd4; }
+.sidebar-divider, .sidebar-profile { border-color: #382a3c; }
+.sidebar-note { background: linear-gradient(135deg, #25192a, #18121d); border-color: #49344b; }
+.sidebar-note:after { color: #e6aada38; }
+.sidebar-note p, .sidebar-profile small { color: #b3a5b5; }
+.sidebar-note button, .memory-callout button { color: #e9bbdf; }
+.profile-avatar, .top-avatar, .account-avatar { background: linear-gradient(135deg, #c18fd9, #9f78aa); color: #fff8fd; }
+.main-shell {
+  background-image: url('./assets/circuit-pattern.svg'), radial-gradient(ellipse at 12% 0, #38204566, transparent 38%);
+  background-size: min(1030px, 94vw) auto, auto;
+  background-position: left top, center top;
+  background-repeat: no-repeat;
+}
+.topbar { background: #100b16eF; border-color: #342637; backdrop-filter: blur(18px); }
+.breadcrumb { color: #a394a7; }
+.breadcrumb strong, .top-user { color: #eaddeb; }
+.connection-pill { color: #d0c2cf; }
+.topbar-divider { background: #473449; }
+.content-inner { position: relative; }
+.page-intro p, .voice-page-heading p { color: #b9adbd; }
+/* Five primary destinations, including missions and conference, fit 320px. */
+.mobile-bottom button { min-width: 0; flex: 1; }
+.today-label { color: #b4a6b7; }
+.page-intro h1 span, .voice-page-heading h1 span { color: #e1abd4; }
+
+/* Hero surfaces keep the illustration readable with the circuitry at the edge. */
+.hero-card {
+  background: linear-gradient(110deg, #17101d 0%, #2b1b36 56%, #3e2845 100%);
+  border-color: #7353788a;
+  border-radius: 18px;
+  box-shadow: inset 0 1px #ffffff0b, 0 20px 50px #00000022;
+}
+.hero-card:before {
+  background: url('./assets/circuit-pattern.svg') left 27% / 74% auto no-repeat,
+    radial-gradient(circle at 15% 45%, #b983cc45, transparent 38%),
+    radial-gradient(circle at 94% 5%, #d698bd22, transparent 40%);
+}
+.hero-card:after { background: linear-gradient(transparent, #e8c2ec24, transparent); }
+.hero-tag { color: #f4dcef; background: #e5adcf16; border-color: #efc8e528; }
+.hero-content h2 span { color: #efc4e1; }
+.hero-content p { color: #e1cbde; }
+.hero-art img { border-color: #e6b8dc90; box-shadow: 0 0 48px #c185cc45; }
+.hero-ring { border-color: #dfb3dc45; }
+.hero-art-caption, .hero-corner { color: #e2bdd8a0; }
+
+/* Cards */
+.panel, .stat-card, .memory-card, .team-stats > div, .agent-card, .add-agent-card,
+.room-list, .room-main, .queue-card, .voice-conversation {
+  background: linear-gradient(145deg, #18131e 0%, #121017 100%);
+  border-color: #3a2c3e;
+  box-shadow: inset 0 1px #ffffff08;
+}
+.panel-header h2, .stat-card > strong, .voice-conversation-head h2, .team-section-head h2 { color: #f8f1f8; }
+.stat-card small, .stat-label, .event-row small, .memory-card p, .phase-card p { color: #b0a3b3; }
+.stat-icon.violet, .stat-icon.blue, .stat-icon.orange { color: #d7b2e5; background: #bf8ad71e; }
+.stat-icon.green { color: #a8d8c7; background: #8dcdb51a; }
+.mission-row, .event-row, .core-status > div, .memory-footer { border-color: #392d3b; }
+.mission-main small, .event-row time, .status-icon.muted, .phase-number { color: #a599a8; }
+.memory-callout { background: linear-gradient(145deg, #2b1b30, #18121e); border-color: #563e57; }
+.status-select, .search-box { background-color: #110d16; border-color: #44364a; }
+.modal { background: #1b1420; border-color: #5a405b; }
+.demo-banner { background: #bf89951a; border-color: #d49faf45; color: #f2d4d4; }
+
+/* Team, rooms and voice retain distinct information hierarchy. */
+.team-stat-icon.lavender, .team-stat-icon.cyan, .team-stat-icon.amber, .team-stat-icon.mint {
+  background: #c394d620; color: #dcbbe8;
+}
+.model-banner.model-ready { background: #b98bc510; border-color: #c297c83d; color: #e2c3e5; }
+.model-banner .model-caution, .voice-model-warning { color: #e2bfcf; }
+.agent-avatar[class*='agent-tone-'] { background: #b989d620; color: #dfbde8; }
+.agent-avatar-dot { background: #e5b3d5; }
+.knowledge-note, .queue-disclaimer, .room-info { background: #c694ca10; border-color: #c694ca2d; color: #dfc3df; }
+.engine-indicator.ready, .status-tag.ok { color: #dbb9df; }
+.team-hero {
+  background: linear-gradient(110deg, #1a121f, #33203c 64%, #4a2b48);
+  border-color: #79597d8c;
+}
+.team-hero:before {
+  background: url('./assets/circuit-pattern.svg') left 25% / 75% auto no-repeat,
+    radial-gradient(circle at 20% 45%, #da9acb35, transparent 37%);
+}
+.team-hero-copy h2 span { color: #efc2df; }
+.team-hero-copy p { color: #e0cbdc; }
+.team-hero-label, .team-empty-kicker, .team-modal-eyebrow, .team-footnote { color: #d8acd9; }
+.team-hero-button { background: #f3deec; color: #311c35; }
+.team-tabs { border-color: #3d2e41; }
+.team-tabs button[aria-selected='true'] { color: #f2d6ea; border-color: #e0add2; }
+.team-outline-button { border-color: #654c65; color: #ecd1e9; }
+.team-empty, .team-empty.compact { background: #18121e; border-color: #4a364d; }
+.room-list-main, .conversation-message .message-body p { color: #eadfea; }
+.conversation-feed, .round-panel, .decision-panel { background: #100c15; border-color: #3d3043; }
+.team-run-progress { accent-color: #e1add4; }
+.voice-workspace { --voice-line: #443049; --voice-muted: #b6a7b6; }
+.voice-heading-tag { background: #201623; border-color: #503950; color: #d6c2d4; }
+.avatar-stage {
+  border-color: #533a55;
+  background: radial-gradient(ellipse at 50% 48%, #22152e 0%, #100b17 40%, #0b0910 78%);
+  box-shadow: inset 0 1px #ffffff0b;
+}
+.avatar-stage:before {
+  background-image: url('./assets/circuit-pattern.svg');
+  background-size: cover;
+  background-position: center;
+  mask-image: none;
+  opacity: .75;
+}
+.stage-kicker, .voice-kicker { color: #c6a9cf; }
+.avatar-stage-top strong, .avatar-stage-bottom strong { color: #f1e3f0; }
+.avatar-stage-bottom p, .stage-corner { color: #b5a5b8; }
+.avatar-halo { background: #b976d73d; }
+.avatar-orbit { border-color: #d3a6e540; }
+.orbit-b { border-color: #ecb0d237; }
+.avatar-spark { color: #e9b7dd; }
+.stage-status { background: #241925; border-color: #513953; color: #e0c4d8; }
+.stage-status.on { background: #282022; border-color: #967184; color: #f3d9e4; }
+.stage-status.on i { background: #eab9d6; box-shadow: 0 0 9px #e9a8d7; }
+.transcript-card, .answer-card, .voice-history { background: #100c15; border-color: #423145; }
+.transcript-card textarea, .has-answer { color: #f4ebf4; }
+.answer-placeholder, .transcript-hint, .voice-conversation-head p, .voice-card-heading small { color: #aa9cac; }
+.voice-controls-panel { background: linear-gradient(110deg, #1b131f, #251827); border-color: #4b354e; }
+.voice-settings, .voice-engines { border-color: #3f2d42; }
+.voice-engine small, .voice-section-title p, .voice-review small, .voice-privacy p { color: #b8aabc; }
+.voice-privacy { background: #dc9bd00d; border-color: #bb8dbf35; }
+.voice-privacy strong { color: #ead3e9; }
+
+/* Authentication and overlays share the same local circuit motif. */
+.auth-page { background: #0c0810; }
+.auth-form-panel { background: radial-gradient(circle at 0 0, #3a204552, transparent 48%), #0d0a11; }
+.auth-copy p, .auth-bottom, .auth-form label small { color: #b3a6b6; }
+.auth-art-panel { background: radial-gradient(circle at 48% 29%, #9f6bb95e, transparent 32%), linear-gradient(145deg, #17101c, #30203a 60%, #17101b); }
+.auth-art-panel:before { background: url('./assets/circuit-pattern.svg') center / cover no-repeat; mask-image: none; opacity: .8; }
+.auth-art-copy h2 em { color: #e7b5d8; }
+.auth-art-copy p, .auth-art-top { color: #d4bfd1; }
+.auth-pills span { color: #efd8eb; }
+.auth-art-ring img { border-color: #e3b5d9aa; box-shadow: 0 0 70px #bd87cf4a; }
+.loading-screen { background: #0b0810 url('./assets/circuit-pattern.svg') right top / min(850px, 100vw) auto no-repeat; }
+.page-footer { color: #a292a5; }
+
+@media (max-width: 950px) {
+  .main-shell { background-size: 900px auto, auto; background-position: 35% top, center top; }
+  .mobile-drawer { background: #17101cf7; border-color: #523a51; }
+  .mobile-bottom { background: #120d17f5; border-color: #4b344b; backdrop-filter: blur(16px); }
+  .mobile-bottom button { color: #b4a5b5; }
+  .mobile-bottom button.active { color: #f0c0df; }
+}
+@media (max-width: 680px) {
+  .main-shell { background-size: 760px auto, auto; background-position: 52% top, center top; }
+  .hero-card:before, .team-hero:before { background-size: 110% auto, auto; }
+  .auth-form-panel { background: url('./assets/circuit-pattern.svg') 44% top / 760px auto no-repeat, radial-gradient(circle at 10% 0, #3a204552, transparent 48%), #0d0a11; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *:before, *:after { scroll-behavior: auto !important; }
+}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 850" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="circuit" x1="1000" y1="0" x2="230" y2="800" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e8b5d7"/><stop offset=".5" stop-color="#bc9af2"/><stop offset="1" stop-color="#b491d7"/>
+    </linearGradient>
+    <linearGradient id="hex" x1="850" y1="80" x2="200" y2="850" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d6a8e9"/><stop offset="1" stop-color="#a98bdb"/>
+    </linearGradient>
+  </defs>
+  <!-- Fine corner traces, inspired by the supplied circuit-board reference. -->
+  <g stroke="url(#circuit)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".38">
+    <path d="M827 -20V54l-27 27v81l-34 34v71l-31 31v57l-34 34v76"/>
+    <path d="M853 -15v78l-28 28v85l-34 34v72l-31 31v54l-35 35v41"/>
+    <path d="M881 -15v87l-28 28v85l-34 34v72l-30 30v62l-40 40v84"/>
+    <path d="M915 -12v114l-25 25v102l-30 30v96l-31 31v97l-31 31v58"/>
+    <path d="M944 -12v124l-26 26v102l-30 30v94l-31 31v98l-29 29v88"/>
+    <path d="M978 -10v132l-24 24v107l-31 31v92l-31 31v98l-32 32v39"/>
+    <path d="M779 -15v37l-20 20v49l-28 28v45l-27 27v47l-26 26v45"/>
+    <path d="M752 -12v26l-20 20v48l-27 27v44l-25 25v47l-28 28v34"/>
+    <path d="M702 -7v49l-24 24v73l-22 22v47l-26 26v43l-25 25v35"/>
+    <path d="M0 722h95l25-25h119l25-25h102l27-27h71"/>
+    <path d="M-6 746h110l25-25h120l25-25h105l28-28h94"/>
+    <path d="M-6 771h121l24-24h121l25-25h105l27-27h79l26 26h61"/>
+    <path d="M-6 799h137l23-23h121l25-25h105l26-26h65l22 22h60"/>
+    <path d="M-6 827h149l23-23h123l25-25h105l24-24h60l20 20h85"/>
+    <path d="M-8 682h73l20-20h73l24-24h76l19-19h68"/>
+    <path d="M-8 661h61l20-20h73l24-24h75l20-20h51"/>
+  </g>
+  <g stroke="url(#circuit)" stroke-width="1.8" opacity=".48">
+    <circle cx="701" cy="473" r="5"/><circle cx="725" cy="451" r="4"/><circle cx="749" cy="515" r="5"/>
+    <circle cx="798" cy="580" r="5"/><circle cx="828" cy="618" r="5"/><circle cx="860" cy="584" r="4"/>
+    <circle cx="678" cy="317" r="4"/><circle cx="652" cy="295" r="4"/><circle cx="605" cy="345" r="4"/>
+    <circle cx="472" cy="645" r="4"/><circle cx="509" cy="668" r="4"/><circle cx="591" cy="721" r="5"/>
+    <circle cx="586" cy="747" r="4"/><circle cx="617" cy="775" r="4"/><circle cx="353" cy="619" r="4"/>
+    <circle cx="324" cy="597" r="4"/>
+  </g>
+  <g stroke="url(#hex)" stroke-width="1.5" opacity=".11">
+    <path d="M399 104l28-16 28 16v32l-28 16-28-16z"/><path d="M472 177l23-13 23 13v26l-23 13-23-13z"/>
+    <path d="M339 240l39-22 39 22v44l-39 22-39-22z"/><path d="M532 334l27-16 27 16v31l-27 16-27-16z"/>
+    <path d="M163 371l31-18 31 18v36l-31 18-31-18z"/><path d="M276 490l24-14 24 14v28l-24 14-24-14z"/>
+    <path d="M424 536l43-25 43 25v50l-43 25-43-25z"/><path d="M125 549l34-20 34 20v40l-34 20-34-20z"/>
+    <path d="M606 598l27-16 27 16v31l-27 16-27-16z"/><path d="M333 651l24-14 24 14v28l-24 14-24-14z"/>
+    <path d="M200 226l20-12 20 12v23l-20 12-20-12z"/>
+  </g>
+</svg>

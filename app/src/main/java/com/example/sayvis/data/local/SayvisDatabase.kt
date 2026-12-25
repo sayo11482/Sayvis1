@@ -207,17 +207,6 @@ abstract class SayvisDatabase : RoomDatabase() {
                     tasksSerialized = "t1||Implement Zero-Trust Action Model||true||false||;;t2||Device Cryptographic Identity & Pairing||true||false||;;t3||Integrate AWARE Opportunity Engine||true||false||;;t4||Enforce Strict Emergency Lockout Mechanism||false||false||",
                     createdAt = now - 86400000L * 2
                 ),
-                MissionEntity(
-                    id = "mission_02",
-                    title = "LIT Trading Intelligence - Risk Engine Gate",
-                    description = "Calibrate liquidity inversion analysis and enforce paper-trading kill switch safeguards.",
-                    priority = "HIGH",
-                    status = "ACTIVE",
-                    progressPercent = 40,
-                    deadline = "Sept 18, 2026",
-                    tasksSerialized = "t201||Order Block & BOS Detection Module||true||false||;;t202||Drawdown Hard Cap Guardrails||true||false||;;t203||Broker Adapter Sandbox Audit||false||true||Waiting for audit signoff",
-                    createdAt = now - 86400000L
-                )
             )
             database.missionDao().insertAllMissions(initialMissions)
 

@@ -5,10 +5,13 @@ import com.example.sayvis.settings.AiSettings
 
 /** Identity of the engine that actually produced an answer. */
 enum class ProviderType(val displayName: String, val displayNameFa: String) {
+    DEEPSEEK("DeepSeek (Iran-friendly)", "دیپ‌سیک (بدون تحریم)"),
     GEMINI("Google Gemini", "گوگل جمینای"),
     OPEN_ROUTER("OpenRouter", "اوپن‌روتر"),
     GROQ_ROUTER("Groq LPU", "گروک"),
     CUSTOM_ENDPOINT("Custom endpoint", "سرویس دلخواه"),
+    OPENAI_CHATGPT("ChatGPT (OpenAI)", "چت‌جی‌پی‌تی"),
+    XAI_GROK("Grok (xAI)", "گراک (xAI)"),
     LOCAL_COGNITIVE("SAYVIS local core", "هستهٔ محلی سایویس");
 
     fun display(isPersian: Boolean): String = if (isPersian) displayNameFa else displayName
@@ -16,10 +19,13 @@ enum class ProviderType(val displayName: String, val displayNameFa: String) {
     companion object {
         fun from(kind: AiProviderKind): ProviderType = when (kind) {
             AiProviderKind.LOCAL -> LOCAL_COGNITIVE
+            AiProviderKind.DEEPSEEK -> DEEPSEEK
             AiProviderKind.GEMINI -> GEMINI
             AiProviderKind.OPENROUTER -> OPEN_ROUTER
             AiProviderKind.GROQ -> GROQ_ROUTER
             AiProviderKind.CUSTOM -> CUSTOM_ENDPOINT
+            AiProviderKind.OPENAI -> OPENAI_CHATGPT
+            AiProviderKind.XAI -> XAI_GROK
         }
     }
 }
@@ -68,7 +74,7 @@ internal object SystemPromptBuilder {
         val languageRule = if (context.languageFa) {
             "LANGUAGE RULE (MANDATORY): Answer entirely in fluent, natural Persian (فارسی). " +
                 "Do not leave English words, headings, bullet labels or technical jargon untranslated " +
-                "unless the term is a proper noun or a standard symbol (BTC, API, MT5). " +
+                "unless the term is a proper noun or a standard symbol (API, USB). " +
                 "Use Persian digits where natural and write right-to-left."
         } else {
             "LANGUAGE RULE: Answer entirely in clear English."

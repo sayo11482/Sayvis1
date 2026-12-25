@@ -460,13 +460,6 @@ fun SayvisDivider(modifier: Modifier = Modifier) {
     )
 }
 
-/** Consistent colour for a profit/loss figure. */
-fun pnlColor(value: Double): Color = when {
-    value > 0 -> SayvisGreenSuccess
-    value < 0 -> SayvisRedAlert
-    else -> SayvisSilverMuted
-}
-
 /** Consistent colour for a warning banner tone. */
 fun toneColor(warning: Boolean = false, danger: Boolean = false, success: Boolean = false): Color = when {
     danger -> SayvisRedAlert

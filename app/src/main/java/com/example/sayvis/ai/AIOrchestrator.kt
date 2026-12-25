@@ -5,19 +5,17 @@ import com.example.sayvis.settings.AiProviderKind
 import com.example.sayvis.settings.AiSettings
 
 /**
- * Routes every inference request to the provider the owner selected in Settings, and
- * always keeps a working offline answer available as a fallback.
- *
- * Order of operations for a normal query:
- *  1. Emergency lock engaged -> local provider only, prefixed with a lock notice.
- *  2. Forced offline mode, or no network provider configured -> local provider.
- *  3. Selected network provider -> on any failure, degrade to the local provider and
- *     surface the real error so the owner can see *why* it fell back.
+ * Routes requests through configured providers, with a limited local template
+ * fallback when no provider responds. The fallback is not a language model.
+ * Emergency lock returns a local, read-only response with an explicit notice.
  */
-class AIOrchestrator(
+open class AIOrchestrator(
     private val geminiProvider: GeminiProvider = GeminiProvider(),
+    private val deepSeekProvider: OpenAiCompatibleProvider = OpenAiCompatibleProvider(AiProviderKind.DEEPSEEK),
     private val openRouterProvider: OpenAiCompatibleProvider = OpenAiCompatibleProvider(AiProviderKind.OPENROUTER),
     private val groqProvider: OpenAiCompatibleProvider = OpenAiCompatibleProvider(AiProviderKind.GROQ),
+    private val openAiProvider: OpenAiCompatibleProvider = OpenAiCompatibleProvider(AiProviderKind.OPENAI),
+    private val xaiProvider: OpenAiCompatibleProvider = OpenAiCompatibleProvider(AiProviderKind.XAI),
     private val customProvider: OpenAiCompatibleProvider = OpenAiCompatibleProvider(AiProviderKind.CUSTOM),
     private val localProvider: LocalCognitiveProvider = LocalCognitiveProvider()
 ) {
@@ -25,29 +23,28 @@ class AIOrchestrator(
     /** Which provider is *selected* (not necessarily reachable). */
     fun selectedProvider(settings: AiSettings): ProviderType = ProviderType.from(settings.provider)
 
-    /** True when the app can currently reach a network model. */
-    fun isCloudReady(settings: AiSettings, forceOffline: Boolean): Boolean =
-        !forceOffline && settings.provider != AiProviderKind.LOCAL && settings.isProviderConfigured()
+    /** True when a network provider is configured; reachability requires a probe. */
+    fun isCloudReady(settings: AiSettings): Boolean =
+        settings.provider != AiProviderKind.LOCAL && settings.isProviderConfigured()
 
     private fun networkProviderFor(kind: AiProviderKind): AIProvider? = when (kind) {
+        AiProviderKind.DEEPSEEK -> deepSeekProvider
         AiProviderKind.GEMINI -> geminiProvider
         AiProviderKind.OPENROUTER -> openRouterProvider
         AiProviderKind.GROQ -> groqProvider
+        AiProviderKind.OPENAI -> openAiProvider
+        AiProviderKind.XAI -> xaiProvider
         AiProviderKind.CUSTOM -> customProvider
         AiProviderKind.LOCAL -> null
     }
 
-    /**
-     * Main entry point. [forceOffline] overrides the settings so the top-bar toggle and
-     * the emergency lock keep working even when a cloud provider is configured.
-     */
+    /** Main entry point, with an explicitly labelled local template fallback. */
     suspend fun querySAYVIS(
         prompt: String,
         uicContext: String,
         systemContext: String,
         languageFa: Boolean,
         emergencyLockActive: Boolean,
-        forceOffline: Boolean = false,
         settings: AiSettings = AiSettings(),
         history: List<ChatTurn> = emptyList(),
         taskInstruction: String? = null
@@ -66,16 +63,16 @@ class AIOrchestrator(
 
         if (emergencyLockActive) {
             val notice = if (languageFa) {
-                "⚠️ هشدار امنیتی: قفل اضطراری سایویس فعال است. همهٔ اقدامات اجرایی، ابزارها و خودکارسازی‌ها مسدود هستند و فقط راهنمایی خواندنی ارائه می‌شود."
+                "⚠️ قفل اضطراری برای این درخواست فعال است؛ این پاسخ فقط راهنمایی متنی است. وضعیت سایر مسیرهای اجرایی را جداگانه بررسی کنید."
             } else {
-                "⚠️ SECURITY ALERT: the SAYVIS emergency lock is engaged. All tool execution, automations and privileged actions are BLOCKED. Read-only guidance only."
+                "⚠️ Emergency lock is active for this request; this response is text guidance only. Verify other execution paths separately."
             }
             val base = localProvider.generateResponse(context, settings)
             return base.copy(text = "$notice\n\n${base.text}")
         }
 
-        val effectiveOffline = forceOffline || settings.provider == AiProviderKind.LOCAL
-        if (!effectiveOffline) {
+        val isSovereignCore = settings.provider == AiProviderKind.LOCAL
+        if (!isSovereignCore) {
             val provider = networkProviderFor(settings.provider)
             if (provider != null && provider.isConfigured(settings)) {
                 val response = runCatching { provider.generateResponse(context, settings) }
@@ -86,32 +83,73 @@ class AIOrchestrator(
                 if (response != null && response.isSuccess) return response
 
                 val reason = response?.errorMessage ?: "provider exception"
-                Log.w(TAG, "Falling back to local core. Reason: $reason")
+                Log.w(TAG, "Primary provider failed; trying automatic failover. Reason: $reason")
+
+                // AUTOMATIC FAILOVER: try every OTHER configured cloud brain
+                // before degrading to the local core — the owner asked for a
+                // fully automatic pipeline, not silence.
+                val tried = mutableListOf("${settings.provider.labelFa} ($reason)")
+                for (candidate in failoverChain(settings.provider)) {
+                    val provider = networkProviderFor(candidate) ?: continue
+                    if (!provider.isConfigured(settings)) continue
+                    val failoverResponse = runCatching { provider.generateResponse(context, settings) }
+                        .getOrElse { null }
+                    if (failoverResponse != null && failoverResponse.isSuccess) {
+                        val note = if (languageFa) {
+                            "🔁 سرویس اصلی («${settings.provider.labelFa}») پاسخ نداد؛ پاسخ از «${candidate.labelFa}» گرفته شد.\n"
+                        } else {
+                            "🔁 The primary service (\"${settings.provider.labelEn}\") was unreachable; answered via \"${candidate.labelEn}\".\n"
+                        }
+                        return failoverResponse.copy(text = note + "\n" + failoverResponse.text)
+                    }
+                    tried += "${candidate.labelFa} (${failoverResponse?.errorMessage ?: "provider exception"})"
+                }
+
                 val fallback = localProvider.generateResponse(context, settings)
                 val warn = if (languageFa) {
-                    "⚠️ پاسخ از هستهٔ محلی آفلاین تولید شد، زیرا سرویس «${settings.provider.labelFa}» پاسخ نداد.\nعلت: $reason\n"
+                    "⚠ سرویس‌های هوشِ تنظیم‌شده پاسخ ندادند؛ پاسخ بعدی محلی و مبتنی بر الگو است، نه مدل زبانی.\n" +
+                        tried.joinToString("\n") { "• $it" }
                 } else {
-                    "⚠️ Answered by the offline local core because the \"${settings.provider.labelEn}\" service did not respond.\nReason: $reason\n"
+                    "⚠ Configured AI services did not respond; the following response is a local template, not a language model.\n" +
+                        tried.joinToString("\n") { "• $it" }
                 }
-                return fallback.copy(text = warn + "\n" + fallback.text, errorMessage = reason)
+                return fallback.copy(text = warn + "\n" + fallback.text, errorMessage = tried.firstOrNull() ?: reason)
             }
         }
 
         return localProvider.generateResponse(context, settings)
     }
 
+    /**
+     * Automatic failover order: every cloud provider except the selected one,
+     * in a stable preference order (unit-tested).
+     */
+    fun failoverChain(selected: AiProviderKind): List<AiProviderKind> =
+        listOf(
+            AiProviderKind.DEEPSEEK,
+            AiProviderKind.GROQ,
+            AiProviderKind.OPENROUTER,
+            AiProviderKind.CUSTOM,
+            AiProviderKind.OPENAI,
+            AiProviderKind.XAI,
+            AiProviderKind.GEMINI
+        ).filter { it != selected && it != AiProviderKind.LOCAL }
+
     /** Runs a live credential/reachability check for the Settings screen. */
-    suspend fun probe(settings: AiSettings): ProbeOutcome = when (settings.provider) {
+    open suspend fun probe(settings: AiSettings): ProbeOutcome = when (settings.provider) {
+        AiProviderKind.DEEPSEEK -> deepSeekProvider.probe(settings)
         AiProviderKind.GEMINI -> geminiProvider.probe(settings)
         AiProviderKind.OPENROUTER -> openRouterProvider.probe(settings)
         AiProviderKind.GROQ -> groqProvider.probe(settings)
+        AiProviderKind.OPENAI -> openAiProvider.probe(settings)
+        AiProviderKind.XAI -> xaiProvider.probe(settings)
         AiProviderKind.CUSTOM -> customProvider.probe(settings)
         AiProviderKind.LOCAL -> ProbeOutcome(
             success = true,
             latencyMs = 0,
             model = "sayvis-local-core",
-            messageFa = "هستهٔ محلی همیشه در دسترس است (بدون نیاز به اینترنت)",
-            messageEn = "The local core is always available (no internet required)"
+            messageFa = "پاسخ‌گوی محلی محدود فعال است؛ اتصال به مدل زبانی تأیید نشده است.",
+            messageEn = "Limited local template responder is available; a language-model connection has not been verified."
         )
     }
 

@@ -55,11 +55,11 @@ class SayvisPersianFormatUnitTest {
     }
 
     @Test
-    fun price_keepsTraderPrecision() {
+    fun price_keepsAppropriatePrecision() {
         // In English the symbol prefixes the amount; in Persian the bare number is shown
         // because money() names the currency in words instead.
         assertEquals("€1.085", PersianFormat.price(1.085, "EUR", persianDigits = false))
-        assertEquals("۲٬۵۸۰٫۴۰", PersianFormat.price(2580.40, "XAU", persianDigits = true))
+        assertEquals("۲٬۵۸۰٫۴۰", PersianFormat.price(2580.40, "USD", persianDigits = true))
     }
 
     @Test

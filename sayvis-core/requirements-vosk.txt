@@ -1,0 +1,4 @@
+# Optional local Persian ASR alternative; see THIRD-PARTY-NOTICES.md.
+# Model files are installed separately and quality is not guaranteed.
+vosk==0.3.45
+numpy>=1.26,<3

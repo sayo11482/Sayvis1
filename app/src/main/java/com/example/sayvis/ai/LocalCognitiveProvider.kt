@@ -4,12 +4,9 @@ import com.example.sayvis.settings.AiSettings
 import kotlinx.coroutines.delay
 
 /**
- * Deterministic, fully offline cognitive provider.
- *
- * This is the sovereignty guarantee: with no key, no network and no cloud account the
- * app still answers, still explains its reasoning and still proposes actions. It matches
- * on intent keywords in both Persian and English so a Persian question never gets an
- * English answer.
+ * Limited rule/template responder used when a language-model provider is not
+ * selected or reachable. It is not a local LLM and does not verify tools,
+ * account security, or completed actions.
  */
 class LocalCognitiveProvider : AIProvider {
 
@@ -22,99 +19,164 @@ class LocalCognitiveProvider : AIProvider {
         settings: AiSettings
     ): AIResponse {
         val start = System.currentTimeMillis()
-        delay(220) // Small deliberate pause so the "thinking" avatar state is perceptible.
+        delay(180) // perceptible thinking state, still instant
 
-        val prompt = context.prompt
+        val prompt = context.prompt.trim()
         val lower = prompt.lowercase()
         val languageFa = context.languageFa
+        val uic = context.uicContext.trim()
+        val sys = context.systemContext.trim()
+        val historyLast = context.history.takeLast(2).joinToString(" | ") { "${it.role}: ${it.text.take(60)}" }
 
         var suggestedAction: String? = null
+
         val text: String = if (languageFa) {
-            when {
-                containsAny(lower, "ماموریت", "مأموریت", "کار", "وظیفه", "هدف", "mission") -> {
-                    suggestedAction = "بررسی مأموریت‌های فعال و مسدودشده"
-                    "هستهٔ محلی سایویس (آفلاین امن):\nبر اساس پروندهٔ شناختی شما و اهداف ثبت‌شده، اولویت فعلی شما مأموریت فعال با بیشترین وظیفهٔ مسدودشده است. " +
-                        "می‌توانم ترتیب وظیفه‌ها را بازچینی کنم یا مانع‌ها را یکی‌یکی بررسی کنیم. کدام را ترجیح می‌دهید؟"
-                }
-                containsAny(lower, "امنیت", "قفل", "دستگاه", "رمز", "security") -> {
-                    suggestedAction = "بازبینی گزارش رویدادها و دستگاه‌ها"
-                    "امنیت سایویس فعال است و مدل «اعتماد صفر» اجرا می‌شود. دستگاه‌های جفت‌شده دارای امضای رمزنگاری معتبرند و هیچ نقض امنیتی ثبت نشده است. " +
-                        "برای سخت‌گیری بیشتر می‌توانید قفل اضطراری را فعال کنید."
-                }
-                containsAny(lower, "ترید", "معامله", "بازار", "متاتریدر", "بروکر", "trade", "trading") -> {
-                    suggestedAction = "باز کردن درگاه ترمینال ترید"
-                    "بخش معاملات در دسترس است. برای اتصال به متاتریدر ۴ یا ۵ به «تنظیمات ← درگاه معاملاتی» بروید و پل ارتباطی، سرور و شمارهٔ حساب را وارد کنید. " +
-                        "تا وقتی سطح اجرا روی «شبیه‌سازی کاغذی» است، هیچ سفارشی به بروکر ارسال نمی‌شود."
-                }
-                containsAny(lower, "اسکریپت", "کد", "خودکارسازی", "ربات", "script") -> {
-                    suggestedAction = "باز کردن ویرایشگر اسکریپت"
-                    "ویرایشگر اسکریپت در «ابزارها ← اسکریپت و خودکارسازی» قرار دارد. زبان اسکریپت سایویس اجازه می‌دهد شرط و واکنش بنویسید؛ " +
-                        "مثلاً: WHEN battery < 20 THEN notify \"شارژ کم است\"."
-                }
-                containsAny(lower, "تنظیمات", "api", "کلید", "زبان", "setting") -> {
-                    suggestedAction = "باز کردن تنظیمات نرم‌افزار"
-                    "همهٔ تنظیمات در تب «تنظیمات» جمع شده‌اند: زبان و اعداد فارسی، سرویس هوش مصنوعی و کلید API، درگاه معاملاتی، خودکارسازی، امنیت و داده‌ها. " +
-                        "کلیدها داخل تراشهٔ امن دستگاه رمزنگاری می‌شوند."
-                }
-                containsAny(lower, "هوش", "سایو", "sayvis", "کیستی", "کی هستی") -> {
-                    "من سایویس (SAYVIS) هستم؛ لایهٔ عامل و سیستم‌عامل هوش مصنوعی شخصی شما. به پروندهٔ شناختی شما و موتور ادراک محیطی متصل‌ام تا مأموریت‌ها را هدایت کنم " +
-                        "و حاکمیت داده‌های شخصی‌تان حفظ شود. اکنون از هستهٔ محلی و آفلاین پاسخ می‌دهم."
-                }
-                containsAny(lower, "ترجمه", "فارسی", "translate") -> {
-                    "ترجمهٔ متن‌های آزاد در سایویس دو مرحله‌ای است: نخست واژه‌نامهٔ داخلی آفلاین، و اگر پوشش نداد، ترجمهٔ آنلاین با هوش مصنوعی. " +
-                        "برای فعال بودن مرحلهٔ دوم، در «تنظیمات ← زبان و نمایش» گزینهٔ «ترجمهٔ هوشمند متن‌های آزاد» را روشن نگه دارید و یک کلید API معتبر ثبت کنید."
-                }
-                else -> {
-                    "هستهٔ محلی سایویس:\nدرخواست شما «$prompt» با رعایت کامل حریم خصوصی و به‌صورت آفلاین پردازش شد. " +
-                        "اگر پاسخ عمیق‌تری می‌خواهید، در «تنظیمات ← هوش مصنوعی و API» یک سرویس ابری را با کلید معتبر فعال کنید."
-                }
-            }
+            buildPersianAnswer(prompt, lower, uic, sys, historyLast) { action -> suggestedAction = action }
         } else {
-            when {
-                containsAny(lower, "mission", "task", "goal") -> {
-                    suggestedAction = "Inspect active missions & blockers"
-                    "SAYVIS sovereign local core:\nAccording to your cognitive profile and strategic objectives, the highest-priority mission is the one carrying the most blocked tasks. " +
-                        "I can re-order the task queue or walk through each blocker — which would you prefer?"
-                }
-                containsAny(lower, "security", "lock", "device") -> {
-                    suggestedAction = "Audit device sessions & trust"
-                    "SAYVIS Zero-Trust security is active. Every privileged operation requires explicit owner confirmation, paired devices hold valid cryptographic signatures, and no policy violation has been recorded."
-                }
-                containsAny(lower, "trade", "trading", "market", "broker", "metatrader") -> {
-                    suggestedAction = "Open the trading terminal gateway"
-                    "The trading area is available. To link MetaTrader 4/5, open Settings → Trading Gateway and enter the bridge, server and account login. " +
-                        "While the execution level stays on paper simulation, no order is ever routed to the broker."
-                }
-                containsAny(lower, "script", "code", "automation", "bot") -> {
-                    suggestedAction = "Open the script editor"
-                    "The script editor lives under Tools → Scripts & Automation. The SAYVIS scripting language lets you write condition/reaction rules, " +
-                        "for example: WHEN battery < 20 THEN notify \"Battery is low\"."
-                }
-                containsAny(lower, "settings", "api", "key", "language") -> {
-                    suggestedAction = "Open application settings"
-                    "All controls are gathered in the Settings tab: language and Persian digits, AI provider and API key, trading gateway, automation, security and data. " +
-                        "Secrets are encrypted inside the device secure hardware."
-                }
-                containsAny(lower, "who", "sayvis", "what are you") -> {
-                    "I am SAYVIS — your persistent personal AI operating layer, backed by your cognitive profile and the AWARE context engine to protect sovereignty and accelerate missions. " +
-                        "Right now I am answering from the offline local core."
-                }
-                else -> {
-                    "SAYVIS local cognitive node:\nProcessed \"$prompt\" in Zero-Trust local safe mode. " +
-                        "For a deeper answer, enable a cloud provider with a valid key under Settings → AI & API."
-                }
-            }
+            buildEnglishAnswer(prompt, lower, uic, sys, historyLast) { action -> suggestedAction = action }
         }
 
+        // This provider is a small rule/template fallback, not a local LLM.
+        // Label every answer rather than implying a live model or verified facts.
+        val notice = if (languageFa) {
+            "⚠ پاسخ محلیِ محدود و مبتنی بر الگو است، نه پاسخ مدل زبانی؛ وضعیت امنیت یا اجرای عملیات را تأیید نمی‌کند.\n\n"
+        } else {
+            "⚠ Limited local template response, not a language model; it does not verify security or completed actions.\n\n"
+        }
         return AIResponse(
-            text = text,
+            text = notice + text,
             providerUsed = ProviderType.LOCAL_COGNITIVE,
-            model = "sayvis-local-core",
+            model = "sayvis-sovereign-core-v5.5",
             isOfflineMode = true,
             suggestedAction = suggestedAction,
             processingTimeMs = System.currentTimeMillis() - start
         )
     }
+
+    private fun buildPersianAnswer(
+        prompt: String,
+        lower: String,
+        uic: String,
+        sys: String,
+        history: String,
+        onAction: (String) -> Unit
+    ): String {
+        // 1) Greetings & small talk
+        if (isGreetingFa(lower)) {
+            return "سلام! من پاسخ‌گوی محلی سایویس هستم. 🌟\n" +
+                "می‌توانم راهنمایی محدود و از پیش تعریف‌شده ارائه کنم؛ برای پاسخ مدل زبانی، یک سرویس در دسترس را تنظیم کنید."
+        }
+        if (containsAny(lower, "ممنون", "تشکر", "مرسی", "سپاس")) {
+            return "خواهش می‌کنم! همیشه در کنارت هستم. اگر کارِ دیگری دارید — مثلاً ساختِ مأموریت یا ترجمه — فقط بگویید."
+        }
+        // 2) Persona
+        if (containsAny(lower, "کیستی", "کی هستی", "چی هستی", "سایویس چیست", "هوش مصنوعی")) {
+            return "من پاسخ‌گوی محلی سایویس هستم و از الگوهای از پیش تعریف‌شده استفاده می‌کنم. " +
+                "وضعیت واقعی مأموریت‌ها و امنیت را باید در بخش مربوط بررسی کنید؛ برای پاسخ مدل زبانی یک سرویس در دسترس لازم است."
+        }
+        // 3) Core domains — high-value branches
+        if (containsAny(lower, "مأموریت", "ماموریت", "وظیفه", "هدف", "کار")) {
+            onAction("بررسی مأموریت‌های فعال و مسدودشده")
+            val ctx = if (uic.isNotBlank()) "اطلاعات زمینه‌ای ارائه شده است. " else ""
+            val sysLine = if (sys.contains("مأموریت فعال")) "• $sys" else ""
+            return "راهنمای محلی: ${ctx}برای مشاهده، ساخت یا تغییر مأموریت از صفحهٔ مأموریت‌ها استفاده کنید. " +
+                "این پاسخ به‌تنهایی مأموریتی را اجرا یا وضعیت آن را تأیید نمی‌کند. $sysLine"
+        }
+        if (containsAny(lower, "امنیت", "قفل اضطراری", "دستگاه", "جفت", "رمز", "هک")) {
+            onAction("بازبینی گزارش رویدادها و دستگاه‌ها")
+            return "این پاسخ محلی دستگاه‌های جفت‌شده یا گزارش ممیزی را بررسی نکرده است. برای مشاهدهٔ وضعیت واقعی، بخش امنیت و دستگاه‌ها را باز کنید. " +
+                "قفل اضطراری در تنظیمات امنیت در دسترس است؛ وضعیت و محدودیت‌های هر اقدام را جداگانه بررسی کنید."
+        }
+        if (containsAny(lower, "اسکریپت", "کد", "خودکارسازی", "ربات", "برنامه نویسی", "python", "kotlin")) {
+            onAction("باز کردن ویرایشگر اسکریپت")
+            return "امکانات اسکریپت را در بخش ابزارها بررسی کنید؛ این پاسخ محلی اسکریپتی تولید یا اجرا نکرده است."
+        }
+        if (containsAny(lower, "تنظیمات", "کلید", "api", "زبان", "فارسی", "انگلیسی")) {
+            onAction("باز کردن تنظیمات نرم‌افزار")
+            return "گزینه‌های زبان، سرویس هوش و امنیت در تنظیمات قرار دارند. " +
+                "وضعیت ذخیره‌سازی کلید را روی دستگاه بررسی کنید؛ در صورت در دسترس نبودن Keystore، حالت جایگزین رمزنگاری واقعی نیست."
+        }
+        if (containsAny(lower, "ترجمه", "translate", "انگلیسی به فارسی")) {
+            return "واژه‌نامهٔ محلی پوشش محدودی دارد و ترجمهٔ متن آزاد یا دقت آن را تضمین نمی‌کند. برای متن آزاد به سرویس ترجمه یا مدل در دسترس نیاز است."
+        }
+        if (containsAny(lower, "چگونه", "چطور", "چرا", "چیست", "چقدر", "کی", "کجا", "راهنما", "آموزش", "توضیح")) {
+            // Generic how-to / what-is — give structured answer
+            return sovereignGeneralFa(prompt, uic, sys, history)
+        }
+        // 4) Generic limited guidance
+        return sovereignGeneralFa(prompt, uic, sys, history)
+    }
+
+    private fun sovereignGeneralFa(prompt: String, uic: String, sys: String, history: String): String {
+        val contextLine = when {
+            sys.isNotBlank() && sys.length < 240 -> "\n\n📡 زمینهٔ ارائه‌شده: $sys"
+            uic.isNotBlank() && uic.length < 240 -> "\n\n🧠 پروندهٔ شناختی: ${uic.take(180)}"
+            history.isNotBlank() -> "\n\n💬 گفتگوی قبلی: $history"
+            else -> ""
+        }
+        return "راهنمای محلی محدود سایویس:\n" +
+            "برای «$prompt» در این حالت پاسخ تخصصی یا تحلیل تأییدشده در دسترس نیست. " +
+            "می‌توانید هدف را مشخص و به مراحل کوچک تقسیم کنید؛ برای پاسخ دقیق از سرویس مدلِ در دسترس استفاده کنید.$contextLine\n\nبرای ثبت کارها، صفحهٔ مأموریت‌ها را باز کنید."
+    }
+
+    private fun buildEnglishAnswer(
+        prompt: String,
+        lower: String,
+        uic: String,
+        sys: String,
+        history: String,
+        onAction: (String) -> Unit
+    ): String {
+        if (isGreetingEn(lower)) {
+            return "Hello! I am the local SAYVIS responder. 🌟\n" +
+                "I can offer limited prewritten guidance. Configure an available provider for language-model responses."
+        }
+        if (containsAny(lower, "who are you", "what are you", "sayvis")) {
+            return "I am the local SAYVIS responder, using prewritten rules and templates. " +
+                "Check missions and security in their respective screens; a reachable provider is needed for language-model responses."
+        }
+        if (containsAny(lower, "mission", "task", "goal")) {
+            onAction("Inspect active missions & blockers")
+            return "Local guidance: open the missions screen to view, create or change tasks. " +
+                "This response does not itself execute a mission or verify its status."
+        }
+        if (containsAny(lower, "security", "lock", "device", "pair")) {
+            onAction("Audit device sessions & trust")
+            return "This local response has not checked paired devices or the audit log. Open Security and Devices to inspect their actual status. " +
+                "The emergency lock is available in security settings; verify the constraints of each action separately."
+        }
+        if (containsAny(lower, "script", "code", "automation", "bot", "program")) {
+            onAction("Open the script editor")
+            return "Inspect the scripting tools in the application; this local response has not generated or executed a script."
+        }
+        if (containsAny(lower, "settings", "api", "key", "language")) {
+            onAction("Open application settings")
+            return "Language, AI providers and security options are in Settings. " +
+                "Check the actual vault status on the device; if Keystore is unavailable, the fallback is obfuscation rather than encryption."
+        }
+        if (containsAny(lower, "how", "what", "why", "when", "where", "explain", "guide", "tutorial")) {
+            return sovereignGeneralEn(prompt, uic, sys, history)
+        }
+        return sovereignGeneralEn(prompt, uic, sys, history)
+    }
+
+    private fun sovereignGeneralEn(prompt: String, uic: String, sys: String, history: String): String {
+        val ctx = when {
+            sys.isNotBlank() && sys.length < 240 -> "\n\n📡 Supplied context: $sys"
+            uic.isNotBlank() && uic.length < 240 -> "\n\n🧠 Cognitive profile: ${uic.take(180)}"
+            history.isNotBlank() -> "\n\n💬 Previous: $history"
+            else -> ""
+        }
+        return "SAYVIS limited local guidance:\n" +
+            "No verified subject-specific answer is available here for \"$prompt\". You can define the objective and break it into smaller steps; " +
+            "use a reachable language-model provider for a detailed answer.$ctx\n\nOpen missions to track your own tasks."
+    }
+
+    private fun isGreetingFa(lower: String): Boolean =
+        containsAny(lower, "سلام", "درود", "صبح بخیر", "عصر بخیر", "شب بخیر", "خوبی", "چطوری", "سلام سایویس")
+
+    private fun isGreetingEn(lower: String): Boolean =
+        containsAny(lower, "hello", "hi there", "hey", "good morning", "good afternoon", "how are you")
 
     private fun containsAny(haystack: String, vararg needles: String): Boolean =
         needles.any { haystack.contains(it) }

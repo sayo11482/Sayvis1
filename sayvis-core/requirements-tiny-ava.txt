@@ -1,0 +1,4 @@
+# Optional offline tiny-ava v2 neural voice, CPU only. Models are separate.
+# Engine: MIT. Voice weights: CC BY 4.0; see THIRD-PARTY-NOTICES.md.
+onnxruntime==1.32.0
+numpy>=1.26,<3

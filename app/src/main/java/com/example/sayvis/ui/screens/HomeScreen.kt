@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -69,6 +69,7 @@ import com.example.sayvis.ui.theme.SayvisCyan
 import com.example.sayvis.ui.theme.SayvisGold
 import com.example.sayvis.ui.theme.SayvisGreenSuccess
 import com.example.sayvis.ui.theme.SayvisRedAlert
+import com.example.sayvis.ui.theme.SayvisSilver
 import com.example.sayvis.ui.theme.SayvisSilverMuted
 import com.example.sayvis.ui.theme.SayvisSurface
 import com.example.sayvis.ui.theme.SayvisSurfaceVariant
@@ -76,6 +77,8 @@ import com.example.sayvis.ui.theme.SayvisSurfaceVariant
 @Composable
 fun HomeScreen(
     avatarState: AvatarState,
+    visualStyle: com.example.sayvis.settings.AiVisualStyle = com.example.sayvis.settings.AiVisualStyle.GEOMETRIC,
+    listenLevel: Float = 0f,
     contextSnapshot: ContextSnapshot,
     activeMission: Mission?,
     pendingOpportunities: List<AwareOpportunity>,
@@ -87,6 +90,11 @@ fun HomeScreen(
     onApproveOpportunity: (String) -> Unit,
     onDismissOpportunity: (String) -> Unit,
     onToggleEmergencyLock: () -> Unit,
+    online: Boolean = true,
+    onToggleOnline: () -> Unit = {},
+    speedText: String = "—",
+    statusChipText: String = "",
+    onRefreshSpeed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var quickInput by remember { mutableStateOf("") }
@@ -107,7 +115,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Online/Offline & Gateway Badge
+                // Online/Offline badge
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -164,10 +172,18 @@ fun HomeScreen(
                     .padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SayvisAvatar(state = avatarState, size = 110.dp)
+                SayvisAvatar(state = avatarState, size = 110.dp, style = visualStyle, level = listenLevel)
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                Text(
+                    text = if (isPersian) "سایو · پلتفرم هوش مصنوعی شخصی" else "SAYO · Personal AI Platform",
+                    fontSize = 11.sp,
+                    color = SayvisGold,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (isPersian) "سایویس" else "SAYVIS",
                     style = MaterialTheme.typography.headlineMedium,
@@ -195,6 +211,76 @@ fun HomeScreen(
                     color = if (emergencyLockActive) SayvisRedAlert else SayvisSilverMuted,
                     fontSize = 13.sp
                 )
+            }
+        }
+
+        // ===== LINK CENTER (v5.3.0): Sovereign Core always-online + live speed =====
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SayvisSurface)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The owner-pressed FULL internet switch (real gate in SayvisNet).
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (online) SayvisGreenSuccess.copy(alpha = 0.18f) else SayvisRedAlert.copy(alpha = 0.22f))
+                            .clickable { onToggleOnline() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("net_switch")
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (online) SayvisGreenSuccess else SayvisRedAlert)
+                            )
+                            Spacer(modifier = Modifier.width(7.dp))
+                            Text(
+                                text = if (online) (if (isPersian) "آنلاین — متصل" else "ONLINE — connected")
+                                else (if (isPersian) "بررسی اتصال — شبکه در دسترس نیست" else "Checking connection — network unavailable"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (online) SayvisGreenSuccess else SayvisRedAlert
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    // Live measured speed.
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SayvisSurfaceVariant)
+                            .clickable { onRefreshSpeed() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("net_speed"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Speed, contentDescription = null, tint = SayvisGold, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = (if (online) speedText else "—") + (if (isPersian) " مگابیت/ث" else " Mbps"),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = SayvisSilver
+                        )
+                    }
+                }
+                if (statusChipText.isNotBlank()) {
+                    Text(
+                        text = statusChipText,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = SayvisGold,
+                        modifier = Modifier.testTag("status_code_chip")
+                    )
+                }
             }
         }
 
@@ -354,14 +440,6 @@ fun HomeScreen(
                     tint = SayvisCyan,
                     modifier = Modifier.weight(1f).testTag("quick_tile_missions")
                 ) { onNavigate(SayvisScreen.MISSIONS) }
-
-                QuickNavTile(
-                    title = if (isPersian) "درگاه ترید" else "Trading",
-                    subtitle = if (isPersian) "اتصال متاتریدر" else "MetaTrader link",
-                    icon = Icons.Default.SwapHoriz,
-                    tint = SayvisGreenSuccess,
-                    modifier = Modifier.weight(1f).testTag("quick_tile_gateway")
-                ) { onNavigate(SayvisScreen.GATEWAY) }
 
                 QuickNavTile(
                     title = if (isPersian) "اسکریپت‌ها" else "Scripts",
