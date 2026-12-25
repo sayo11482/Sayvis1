@@ -12,8 +12,8 @@ import okhttp3.RequestBody
  * outgoing connection in the app.
  *
  * Before this class each service built its own OkHttpClient; now everything
- * (AI providers, market data, web search, GitHub scans, Google tokens, the
- * connectivity probe, the MT gateway) inherits from a single shared client:
+ * (AI providers, web search, GitHub scans, Google tokens, the
+ * connectivity probe) inherits from a single shared client:
  *
  *  - one connection pool + dispatcher  (faster, fewer sockets);
  *  - a uniform SAYVIS User-Agent on every request;

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { ArrowLeft, ArrowUpLeft, Check, Eye, EyeOff, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react'
 import { api } from './api'
 import type { AuthResult, AuthStatus } from './types'
@@ -41,15 +42,16 @@ export default function AuthScreen({ status, onSuccess, message }: { status: Aut
         <form className="auth-form" onSubmit={submit}>
           {setup && <label>نام نمایشی<input value={displayName} onChange={e => setDisplayName(e.target.value)} maxLength={80} placeholder="مثلاً نام شما" autoComplete="name" required /></label>}
           <label>نام کاربری <span className="label-hint">با حروف انگلیسی</span><input dir="ltr" value={username} onChange={e => setUsername(e.target.value)} minLength={3} maxLength={40} pattern="(?:[A-Za-z0-9_.]|-)+" placeholder="your_username" autoComplete="username" required /></label>
-          <label>گذرواژه <span className="label-hint">حداقل ۱۲ نویسه</span><div className="password-field"><input dir="ltr" value={password} onChange={e => setPassword(e.target.value)} type={showPassword ? 'text' : 'password'} minLength={12} maxLength={128} placeholder="••••••••••••" autoComplete={setup ? 'new-password' : 'current-password'} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'پنهان کردن گذرواژه' : 'نمایش گذرواژه'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>
+          <label>گذرواژه {setup && <span className="label-hint">حداقل ۱۲ نویسه</span>}<div className="password-field"><input dir="ltr" value={password} onChange={e => setPassword(e.target.value)} type={showPassword ? 'text' : 'password'} minLength={setup ? 12 : 1} maxLength={128} placeholder="••••••••••••" autoComplete={setup ? 'new-password' : 'current-password'} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'پنهان کردن گذرواژه' : 'نمایش گذرواژه'} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>
           {setup && <>
             <label>تکرار گذرواژه<input dir="ltr" value={confirmation} onChange={e => setConfirmation(e.target.value)} type="password" minLength={12} maxLength={128} placeholder="••••••••••••" autoComplete="new-password" required /></label>
             <label>کلید راه‌اندازی<input dir="ltr" value={setupToken} onChange={e => setSetupToken(e.target.value)} type="password" maxLength={128} placeholder="کلید یک‌بارمصرف سرور" autoComplete="off" required /><small>این کلید هنگام اجرای سرور تنظیم می‌شود؛ برای ساخت حساب مالک لازم است.</small></label>
           </>}
+          {status.demo_mode && <div className="form-warning">حالت پیش‌نمایش آزمایشی: نشست در مرورگر قابل دسترسی است؛ اطلاعات حساس وارد نکنید.</div>}
           {!status.setup_enabled && setup && <div className="form-warning" role="alert">کلید راه‌اندازی روی سرور تنظیم نشده است. راهنمای اجرای پروژه را بررسی کنید.</div>}
           {message && <div className="form-warning" role="status">{message}</div>}
           {error && <div className="form-error" role="alert">{error}</div>}
-          <button className="button button-primary auth-submit" disabled={busy || (setup && !status.setup_enabled)} type="submit">{busy ? 'در حال بررسی…' : setup ? 'ساخت فضای کاری' : 'ورود به فضای کاری'}<ArrowLeft size={18} /></button>
+          <AstryxButton className="button button-primary auth-submit" isDisabled={busy || (setup && !status.setup_enabled)} type="submit" label={busy ? 'در حال بررسی…' : setup ? 'ساخت فضای کاری' : 'ورود به فضای کاری'} endContent={<ArrowLeft size={18} aria-hidden="true" />} />
         </form>
         <p className="auth-bottom"><LockKeyhole size={14} /> این نسخه اولیه است؛ برای داده‌های حساس یا استقرار عمومی آماده نیست.</p>
       </section>

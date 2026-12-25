@@ -11,7 +11,7 @@ package com.example.sayvis.agent
  * the predicate is actually true.
  *
  * Pure JVM code (unit-tested): regex parsers, no android.* imports, no
- * org.json (regex field extraction like MarketDataService — JVM-stable).
+ * org.json (regex field extraction remains JVM-stable).
  */
 object AutoMission {
 

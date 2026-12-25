@@ -284,48 +284,6 @@ object ConfigStore {
 
 // =================================================================== net
 
-data class QuoteRow(val label: String, val price: String, val change: Double?)
-
-/** Live market rows — the same public sources the phone uses. */
-object MarketClient {
-
-    suspend fun fetch(): List<QuoteRow> = withContext(Dispatchers.IO) {
-        val rows = mutableListOf<QuoteRow>()
-        runCatching {
-            val body = get("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold, tether&vs_currencies=usd&include_24hr_change=true".replace(" ", ""))
-            val root = org.json.JSONObject(body)
-            val gold = root.optJSONObject("pax-gold")
-            if (gold != null) rows.add(QuoteRow("طلا (XAU/USD)", fmt(gold.optDouble("usd")), gold.optDouble("usd_24h_change", Double.NaN).takeIf { !it.isNaN() }))
-            val tether = root.optJSONObject("tether")
-            if (tether != null) rows.add(QuoteRow("تتر (USDT)", fmt(tether.optDouble("usd")), tether.optDouble("usd_24h_change", Double.NaN).takeIf { !it.isNaN() }))
-        }
-        runCatching {
-            val body = get("https://api.frankfurter.app/latest?from=EUR&to=USD")
-            val rate = org.json.JSONObject(body).optJSONObject("rates")?.optDouble("USD")
-            if (rate != null) rows.add(QuoteRow("یورو/دلار (EUR/USD)", fmt(rate), null))
-        }
-        runCatching {
-            val body = get("https://open.er-api.com/v6/latest/USD")
-            val irr = org.json.JSONObject(body).optJSONObject("rates")?.optDouble("IRR")
-            if (irr != null) rows.add(QuoteRow("دلار/ریال (USD/IRR)", fmt(irr), null))
-        }
-        rows
-    }
-
-    private fun get(url: String): String =
-        Net.client.newCall(Request.Builder().url(url).header("User-Agent", Net.USER_AGENT).get().build())
-            .execute().use { r ->
-                val body = r.body?.string().orEmpty()
-                if (!r.isSuccessful) error("HTTP ${r.code}") else body
-            }
-
-    private fun fmt(v: Double): String = when {
-        v >= 100000 -> "%.0f".format(v)
-        v >= 1000 -> "%.1f".format(v)
-        else -> "%.4f".format(v)
-    }
-}
-
 /** Quick honest connectivity verdict for the header. */
 object Probe {
     suspend fun verdict(): String = withContext(Dispatchers.IO) {

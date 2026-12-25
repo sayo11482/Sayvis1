@@ -5,7 +5,7 @@ package com.example.sayvis.settings
  *
  * Everything here is persisted on-device (see [SettingsStore]) and every change is
  * routed through the Zero-Trust audit trail. No value in this file ever leaves the
- * device unless the owner explicitly enables a network provider or trading gateway.
+ * device unless the owner explicitly enables a network provider.
  */
 
 /** UI language policy. */
@@ -58,69 +58,6 @@ enum class AiVisualStyle(val labelFa: String, val labelEn: String) {
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: GEOMETRIC
     }
 }
-
-/** MetaTrader terminal generation. */
-enum class MtTerminalVersion(val labelFa: String, val labelEn: String) {
-    MT5("متاتریدر ۵", "MetaTrader 5"),
-    MT4("متاتریدر ۴", "MetaTrader 4");
-
-    fun label(isPersian: Boolean): String = if (isPersian) labelFa else labelEn
-}
-
-/** Account class on the broker side. */
-enum class MtAccountType(val labelFa: String, val labelEn: String) {
-    DEMO("دمو (آزمایشی)", "Demo"),
-    REAL("واقعی", "Real");
-
-    fun label(isPersian: Boolean): String = if (isPersian) labelFa else labelEn
-}
-
-/**
- * How far SAYVIS is allowed to go with a connected trading terminal.
- *
- * PAPER_SIMULATION  -> terminal data may be read, orders are simulated locally only.
- * DEMO_EXECUTION    -> orders may be sent to a DEMO account through the bridge.
- * LIVE_EXECUTION    -> orders may be sent to a REAL account. Requires an explicit,
- *                        re-confirmed owner unlock plus a disengaged emergency lock.
- */
-enum class TradingExecutionMode(val labelFa: String, val labelEn: String, val maxRiskTier: Int) {
-    PAPER_SIMULATION("شبیه‌سازی کاغذی (بدون ارسال سفارش)", "Paper simulation (no order routing)", 0),
-    DEMO_EXECUTION("اجرای واقعی روی حساب دمو", "Real routing on DEMO account", 1),
-    LIVE_EXECUTION("اجرای زنده روی حساب واقعی", "Live routing on REAL account", 2);
-
-    fun label(isPersian: Boolean): String = if (isPersian) labelFa else labelEn
-}
-
-/** Transport used to reach a MetaTrader server from Android. */
-enum class MtBridgeKind(val labelFa: String, val labelEn: String) {
-    METAAPI("MetaApi (سرویس ابری آماده)", "MetaApi (cloud gateway)"),
-    SELF_HOSTED("پل شخصی (Expert Advisor + REST/WebSocket)", "Self-hosted EA bridge (REST/WebSocket)"),
-    OFFLINE_SIM("شبیه‌سازِ حاکم (همیشه متصل — بدون بروکر)", "Sovereign simulator (always connected — no broker)");
-
-    fun label(isPersian: Boolean): String = if (isPersian) labelFa else labelEn
-}
-
-/** Connection profile for one trading terminal account. */
-data class MtGatewayProfile(
-    val id: String = "mt_primary",
-    val profileName: String = "",
-    val bridgeKind: MtBridgeKind = MtBridgeKind.METAAPI,
-    val terminalVersion: MtTerminalVersion = MtTerminalVersion.MT5,
-    val accountType: MtAccountType = MtAccountType.DEMO,
-    val brokerName: String = "",
-    val serverAddress: String = "",
-    val login: String = "",
-    /** Stored ONLY inside the Keystore-backed vault, never in the JSON blob. */
-    val password: String = "",
-    /** Bridge/API token (MetaApi account token or self-hosted bridge secret). */
-    val bridgeToken: String = "",
-    val bridgeUrl: String = "",
-    val executionMode: TradingExecutionMode = TradingExecutionMode.DEMO_EXECUTION,
-    val maxDailyLossUsd: Double = 500.0,
-    val maxLotSize: Double = 1.0,
-    val autoCloseOnDrawdown: Boolean = false,
-    val enabled: Boolean = true
-)
 
 /** AI inference configuration block. */
 data class AiSettings(
@@ -223,7 +160,6 @@ data class LocalizationSettings(
 data class AppSettings(
     val localization: LocalizationSettings = LocalizationSettings(),
     val ai: AiSettings = AiSettings(),
-    val trading: MtGatewayProfile = MtGatewayProfile(),
     val appearance: AppearanceMode = AppearanceMode.DARK_SPACE,
     val emergencyLockActive: Boolean = false,
     val requireConfirmationForHighRisk: Boolean = true,
@@ -239,10 +175,6 @@ data class AppSettings(
     val google: GoogleAccountSettings = GoogleAccountSettings(),
     /** Persisted adoption backlog produced by the self-evolution agent. */
     val evolutionBacklog: String = "",
-    /** LIT auto-trading: execute plans through the safety-gated gateway. */
-    val tradeAutomationEnabled: Boolean = false,
-    /** GitHub-evolution tuning JSON for the LIT engine (provenance inside). */
-    val tradeTuningJson: String = "",
     /** Assistant brain selector: AUTO or an AiProviderKind name (v5.0.0). */
     val assistantBrain: String = "AUTO",
     /** Recent search queries (capped 100) feeding the taste engine (v5.0.0). */
@@ -251,8 +183,6 @@ data class AppSettings(
     val bizDirectoryJson: String = "",
     /** Owner-linked non-Google accounts (Instagram handle + pasted sessions). */
     val linked: LinkedAccountSettings = LinkedAccountSettings(),
-    /** TradingView — auto-login the chart with the linked Google account (v5.3.1). */
-    val tradingViewAutoLogin: Boolean = false,
     val settingsSchemaVersion: Int = 4
 ) {
     /** Convenience: is the active language Persian? */

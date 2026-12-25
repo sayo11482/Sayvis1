@@ -132,6 +132,14 @@ class SayvisCommandEngineUnitTest {
     }
 
     @Test
+    fun `old trading navigation falls through and normal navigation remains`() {
+        assertNull(parse("open metatrader"))
+        assertNull(parse("باز کن ترید"))
+        assertEquals(AssistantCommand.Navigate("SETTINGS"), parse("open settings"))
+        assertEquals(AssistantCommand.Navigate("SIMULATION"), parse("open simulator"))
+    }
+
+    @Test
     fun `time date battery and scan`() {
         assertTrue(parse("ساعت چنده؟") is AssistantCommand.TimeQuery)
         assertTrue(parse("تاریخ امروز چنده؟") is AssistantCommand.DateQuery)

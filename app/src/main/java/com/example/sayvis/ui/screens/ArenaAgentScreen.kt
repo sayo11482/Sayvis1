@@ -63,7 +63,7 @@ fun ArenaAgentScreen(
     val selectedTool by viewModel.arenaSelectedTool.collectAsState()
     val exampleGoals = listOf(
         "یک لندینگ مینیمال برای کافی‌شاپ بساز با پیش‌نمایش گرافیکی" to Icons.Default.Language,
-        "داشبورد تحلیل قیمت طلا با نمودار زنده" to Icons.Default.ShowChart,
+        "داشبورد پیگیری پیشرفت پروژه با نمودار" to Icons.Default.ShowChart,
         "۳ تصویر گرافیکی برای پست اینستاگرام تولید کن" to Icons.Default.Image,
         "اپ مدیریت مأموریت‌ها با تم طلایی" to Icons.Default.Apps
     )

@@ -1,0 +1,4 @@
+-r requirements-local-ai.txt
+# Optional, offline inference engines; speech and language model weights are installed separately.
+faster-whisper==1.2.1
+espeakng-loader==0.2.4

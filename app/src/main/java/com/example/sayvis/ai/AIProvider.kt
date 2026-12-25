@@ -74,7 +74,7 @@ internal object SystemPromptBuilder {
         val languageRule = if (context.languageFa) {
             "LANGUAGE RULE (MANDATORY): Answer entirely in fluent, natural Persian (فارسی). " +
                 "Do not leave English words, headings, bullet labels or technical jargon untranslated " +
-                "unless the term is a proper noun or a standard symbol (BTC, API, MT5). " +
+                "unless the term is a proper noun or a standard symbol (API, USB). " +
                 "Use Persian digits where natural and write right-to-left."
         } else {
             "LANGUAGE RULE: Answer entirely in clear English."

@@ -2,66 +2,14 @@ package com.example.sayvis
 
 import com.example.sayvis.agent.BusinessDirectory
 import com.example.sayvis.ai.SearchTasteEngine
-import com.example.sayvis.trading.LitStrategyEngine
-import com.example.sayvis.trading.MtfScanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** v5.0.0: MTF confluence, business classifier, taste engine. */
+/** Business classifier and taste engine regressions. */
 class SayvisV5UnitTest {
-
-    // ------------------------------------------------------------ MTF rules
-
-    private fun v(tf: MtfScanner.Tf, side: LitStrategyEngine.Side) =
-        MtfScanner.TfVerdict(tf, side, rsi = 50.0, atr = 1.0, bars = 40)
-
-    @Test
-    fun `three agreeing timeframes grade A`() {
-        val d = MtfScanner.combine(
-            listOf(v(MtfScanner.Tf.M15, LitStrategyEngine.Side.LONG), v(MtfScanner.Tf.H1, LitStrategyEngine.Side.LONG), v(MtfScanner.Tf.H4, LitStrategyEngine.Side.LONG), v(MtfScanner.Tf.D1, LitStrategyEngine.Side.WAIT))
-        )
-        assertTrue(d.isEntry)
-        assertEquals(LitStrategyEngine.Side.LONG, d.side)
-        assertEquals(MtfScanner.Grade.A, d.grade)
-        assertEquals(MtfScanner.Tf.M15, MtfScanner.executionTf(d))
-    }
-
-    @Test
-    fun `heavy timeframe opposition blocks the entry`() {
-        val d = MtfScanner.combine(
-            listOf(v(MtfScanner.Tf.M15, LitStrategyEngine.Side.LONG), v(MtfScanner.Tf.H1, LitStrategyEngine.Side.LONG), v(MtfScanner.Tf.D1, LitStrategyEngine.Side.SHORT))
-        )
-        assertFalse(d.isEntry)
-        assertEquals(MtfScanner.Grade.NONE, d.grade)
-    }
-
-    @Test
-    fun `single timeframe never fires`() {
-        val d = MtfScanner.combine(listOf(v(MtfScanner.Tf.D1, LitStrategyEngine.Side.SHORT)))
-        assertFalse(d.isEntry)
-    }
-
-    @Test
-    fun `two agreeing with light opposition is grade C`() {
-        val d = MtfScanner.combine(
-            listOf(v(MtfScanner.Tf.M15, LitStrategyEngine.Side.SHORT), v(MtfScanner.Tf.H1, LitStrategyEngine.Side.SHORT), v(MtfScanner.Tf.M15, LitStrategyEngine.Side.LONG))
-        )
-        // duplicate TF list is possible from multiple symbols; rules still hold
-        assertTrue(d.side == LitStrategyEngine.Side.SHORT || d.side == LitStrategyEngine.Side.WAIT)
-    }
-
-    @Test
-    fun `two agreeing clean is grade B`() {
-        val d = MtfScanner.combine(
-            listOf(v(MtfScanner.Tf.M15, LitStrategyEngine.Side.SHORT), v(MtfScanner.Tf.H1, LitStrategyEngine.Side.SHORT))
-        )
-        assertTrue(d.isEntry)
-        assertEquals(MtfScanner.Grade.B, d.grade)
-        assertEquals(LitStrategyEngine.Side.SHORT, d.side)
-    }
 
     // ---------------------------------------------------- business classifier
 

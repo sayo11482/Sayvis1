@@ -57,4 +57,4 @@ def test_backup_does_not_overwrite_or_restore_invalid_files(tmp_path):
     with pytest.raises(sqlite3.DatabaseError):
         restore_backup(settings.database_path, invalid, server_stopped=True)
     with sqlite3.connect(settings.database_path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5

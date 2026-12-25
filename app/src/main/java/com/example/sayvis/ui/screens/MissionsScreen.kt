@@ -138,7 +138,7 @@ fun MissionsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
                         if (isPersian) "۵ موزیک ملایم پرمخاطب را پیدا و دانلود کن" else "find & download 5 top soft tracks",
-                        if (isPersian) "۳ مقالهٔ برتر دربارهٔ ترید طلا را پیدا کن" else "find 3 top gold-trading articles"
+                        if (isPersian) "۳ مقالهٔ برتر دربارهٔ طراحی پایدار را پیدا کن" else "find 3 top articles about sustainable design"
                     ).forEach { example ->
                         Text(
                             text = "⚡ " + example,

@@ -59,7 +59,6 @@ import com.example.sayvis.ui.screens.AwareScreen
 import com.example.sayvis.ui.screens.AgentScreen
 import com.example.sayvis.ui.screens.ArenaAgentScreen
 import com.example.sayvis.ui.screens.DigitalMirrorScreen
-import com.example.sayvis.ui.screens.MarketsScreen
 import com.example.sayvis.ui.screens.RobotScreen
 import com.example.sayvis.ui.screens.AvatarListenScreen
 import com.example.sayvis.ui.screens.ChatScreen
@@ -69,10 +68,9 @@ import com.example.sayvis.ui.screens.MissionsScreen
 import com.example.sayvis.ui.screens.ScriptsScreen
 import com.example.sayvis.ui.screens.SecurityDevicesScreen
 import com.example.sayvis.ui.screens.SettingsScreen
-import com.example.sayvis.ui.screens.SimulationTradingScreen
+import com.example.sayvis.ui.screens.LifeSimulationScreen
 import com.example.sayvis.ui.screens.ToolCounts
 import com.example.sayvis.ui.screens.ToolsScreen
-import com.example.sayvis.ui.screens.TradingGatewayScreen
 import com.example.sayvis.ui.screens.UicScreen
 import com.example.sayvis.ui.theme.SayvisAmberWarning
 import com.example.sayvis.ui.theme.SayvisBorder
@@ -120,9 +118,6 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
     val devices by viewModel.devices.collectAsState()
     val auditEvents by viewModel.auditEvents.collectAsState()
 
-    val gatewayState by viewModel.gatewayState.collectAsState()
-    val gatewayBusy by viewModel.gatewayBusy.collectAsState()
-    val lastOrder by viewModel.lastOrder.collectAsState()
     val scripts by viewModel.scripts.collectAsState()
     val lastScriptRun by viewModel.lastScriptRun.collectAsState()
 
@@ -132,11 +127,8 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
     val connectivity by viewModel.connectivity.collectAsState()
     val sportsSuggestions: List<com.example.sayvis.ai.SearchTasteEngine.Suggestion> by viewModel.sportsSuggestions.collectAsState()
     val recentSearchCount = viewModel.recentSearches().size
-    val marketSnapshot by viewModel.marketSnapshot.collectAsState()
     val netSpeed by viewModel.netSpeed.collectAsState()
     val statusCode by viewModel.statusCode.collectAsState()
-    val liveTick by viewModel.liveTick.collectAsState()
-    val marketLastRefreshAt by viewModel.marketLastRefreshAt.collectAsState()
     val chatThinking by viewModel.chatThinking.collectAsState()
     val missionAgentBusy by viewModel.missionAgentBusy.collectAsState()
     val missionAgentSteps by viewModel.missionAgentSteps.collectAsState()
@@ -150,9 +142,6 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
         "کد ${com.example.sayvis.i18n.PersianFormat.digits(statusCode.code.code, isPersian)} · ${statusCode.code.label(isPersian)}"
     }
     val speedText = netSpeed?.let { com.example.sayvis.i18n.PersianFormat.digits("%.1f".format(it.mbps), isPersian) } ?: "—"
-    val marketAgeSeconds = remember(liveTick, marketLastRefreshAt) {
-        if (marketLastRefreshAt > 0) ((System.currentTimeMillis() - marketLastRefreshAt) / 1000).coerceAtLeast(0) else -1L
-    }
     var importedNote by remember { mutableStateOf("") }
 
     val strings = remember(isPersian) { SayvisStrings.of(isPersian) }
@@ -352,12 +341,10 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onApproveOpportunity = { viewModel.approveOpportunity(it) },
                         onDismissOpportunity = { viewModel.dismissOpportunity(it) },
                         onToggleEmergencyLock = { viewModel.toggleEmergencyLock() },
-                        marketSnapshot = marketSnapshot,
                         online = true, // SAYVIS always online
                         onToggleOnline = { viewModel.toggleOfflineMode() },
                         speedText = speedText,
                         statusChipText = statusChipText,
-                        marketAgeSeconds = marketAgeSeconds,
                         onRefreshSpeed = { viewModel.refreshSpeedNow() }
                     )
 
@@ -396,7 +383,6 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                             uicAttributes = uicAttributes.size,
                             devices = devices.count { it.isTrusted && !it.isRevoked },
                             scripts = scripts.size,
-                            gatewayConnected = gatewayState.isConnected,
                             persianDigits = settings.localization.persianDigits
                         ),
                         isPersian = isPersian,
@@ -409,7 +395,6 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onSettingsChange = { next -> viewModel.updateSettings { next } },
                         probe = probe,
                         isProbing = isProbing,
-                        gatewayState = gatewayState,
                         scriptCount = scripts.size,
                         vaultHardwareBacked = viewModel.vaultHardwareBacked,
                         translationCacheSize = viewModel.translationCacheSize,
@@ -419,7 +404,6 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onGoogleSignOut = { viewModel.googleSignOut() },
                         onSetGoogleRequireSignIn = { viewModel.setGoogleRequireSignIn(it) },
                         onOpenConnect = { viewModel.openConnectCenter() },
-                        onOpenGateway = { viewModel.navigateTo(SayvisScreen.GATEWAY) },
                         onOpenScripts = { viewModel.navigateTo(SayvisScreen.SCRIPTS) },
                         onClearTranslationCache = { viewModel.clearTranslationCache() },
                         onResetAll = { viewModel.resetAllSettings() },
@@ -493,41 +477,9 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                         onCompletePairing = { name, type, fp, proof -> viewModel.completePairing(name, type, fp, proof) }
                     )
 
-                    SayvisScreen.TRADING -> SimulationTradingScreen(
+                    SayvisScreen.SIMULATION -> LifeSimulationScreen(
                         lifeScenarios = viewModel.lifeScenarios,
-                        tradingGate = viewModel.tradingGate,
-                        litSignals = viewModel.litSignals,
-                        isPersian = isPersian,
-                        initialTab = 1
-                    )
-
-                    SayvisScreen.SIMULATION -> SimulationTradingScreen(
-                        lifeScenarios = viewModel.lifeScenarios,
-                        tradingGate = viewModel.tradingGate,
-                        litSignals = viewModel.litSignals,
-                        isPersian = isPersian,
-                        initialTab = 0
-                    )
-
-                    SayvisScreen.GATEWAY -> TradingGatewayScreen(
-                        profile = settings.trading,
-                        state = gatewayState,
-                        lastOrder = lastOrder,
-                        isBusy = gatewayBusy,
-                        emergencyLockActive = emergencyLockActive,
-                        persianDigits = settings.localization.persianDigits,
-                        isPersian = isPersian,
-                        onConnect = { viewModel.connectGateway(it) },
-                        onDisconnect = { viewModel.disconnectGateway() },
-                        onTest = { viewModel.testGateway(it) },
-                        onSaveProfile = { viewModel.saveGatewayProfile(it) },
-                        onRefresh = { viewModel.refreshGateway() },
-                        onExecutionModeChange = { viewModel.changeExecutionMode(it) },
-                        onPlaceOrder = { viewModel.placeOrder(it) },
-                        onClosePosition = { viewModel.closePosition(it) },
-                        googleEmail = settings.google.email,
-                        tvAutoLogin = settings.tradingViewAutoLogin,
-                        onTvAutoLoginChange = { viewModel.setTradingViewAutoLogin(it) }
+                        isPersian = isPersian
                     )
 
                     SayvisScreen.SCRIPTS -> ScriptsScreen(
@@ -558,7 +510,6 @@ fun SayvisMainApp(viewModel: SayvisViewModel) {
                     SayvisScreen.AGENT -> AgentScreen(viewModel = viewModel)
                     SayvisScreen.ARENA_AGENT -> ArenaAgentScreen(viewModel = viewModel)
                     SayvisScreen.MIRROR -> DigitalMirrorScreen()
-                    SayvisScreen.MARKETS -> MarketsScreen(viewModel = viewModel)
 
                     SayvisScreen.ROBOT -> RobotScreen(
                         avatarState = avatarState,

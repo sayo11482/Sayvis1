@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 // ============================================================= ARENA THEME
 // v4.0.0 — professional black/graphite redesign requested by the owner.
 // Monochrome near-black surfaces, graphite borders, silver-white interactive
-// accent. Semantic green/amber/red are kept ONLY for data (markets, status).
+// accent. Semantic green/amber/red are kept ONLY for data (status).
 
 val SayvisBlack = Color(0xFF0A0B0E)
 val SayvisMidnight = Color(0xFF0F1114)
@@ -25,7 +25,7 @@ val SayvisSilver = Color(0xFFA6ADB6)
 val SayvisMuted = Color(0xFF6E757E)
 val SayvisTextLight = Color(0xFFF2F4F7)
 
-// Functional data colors (markets, status) — kept but slightly deepened.
+// Functional data colors (status) — kept but slightly deepened.
 val SayvisGreen = Color(0xFF10B981)
 val SayvisAmber = Color(0xFFF5A524)
 val SayvisRed = Color(0xFFEF4444)

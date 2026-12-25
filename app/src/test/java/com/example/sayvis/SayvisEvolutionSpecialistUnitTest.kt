@@ -43,7 +43,7 @@ class SayvisEvolutionSpecialistUnitTest {
     fun `adoption ideas map discovered signals to sayvis capabilities`() {
         val repos = EvolutionService.parseGitHubSearch(fixture)
         val ideas = EvolutionService.adoptionIdeas(repos)
-        assertTrue(ideas.any { it.contains("ترید") && it.contains("bar/trade-bot") })
+        assertTrue(ideas.none { it.contains("ترید") })
         assertTrue(ideas.any { it.contains("صدا") && it.contains("foo/assistant-ui") })
     }
 

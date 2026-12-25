@@ -17,6 +17,10 @@ from .config import Settings
 from .database import timestamp
 
 REQUIRED_TABLES = {"owner", "sessions", "missions", "memories", "audit_events"}
+TEAM_TABLES = {"team_agents", "team_knowledge", "team_rooms", "team_room_agents", "team_messages", "team_runs"}
+CONFERENCE_TABLES = {"conference_sessions", "conference_answers"}
+CONFERENCE_V4_COLUMNS = {"summary_provider", "pending_summary_provider", "summary_warning", "summary_usage"}
+STUDIO_V5_COLUMNS = {"id", "title", "html", "css", "javascript", "revision", "created_at", "updated_at"}
 
 
 def _read_only(path: Path) -> sqlite3.Connection:
@@ -28,11 +32,22 @@ def _read_only(path: Path) -> sqlite3.Connection:
 def _validate(connection: sqlite3.Connection) -> None:
     if connection.execute("PRAGMA quick_check").fetchone()[0] != "ok":
         raise ValueError("SQLite integrity check failed")
-    if connection.execute("PRAGMA user_version").fetchone()[0] != 1:
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version not in {1, 2, 3, 4, 5}:
         raise ValueError("Unsupported SAYVIS database schema")
     tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if not REQUIRED_TABLES.issubset(tables):
+    if (not REQUIRED_TABLES.issubset(tables)
+            or (version >= 2 and not TEAM_TABLES.issubset(tables))
+            or (version >= 3 and not CONFERENCE_TABLES.issubset(tables))):
         raise ValueError("Not a complete SAYVIS core database")
+    if version >= 4:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(conference_sessions)")}
+        if not CONFERENCE_V4_COLUMNS.issubset(columns):
+            raise ValueError("Not a complete SAYVIS core database")
+    if version >= 5:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(web_projects)")}
+        if not STUDIO_V5_COLUMNS.issubset(columns):
+            raise ValueError("Not a complete SAYVIS core database")
 
 
 def create_backup(database_path: Path, output: Path) -> Path:

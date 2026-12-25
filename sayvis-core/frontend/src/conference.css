@@ -1,0 +1,252 @@
+/* Independent, source-attributed conference workspace. The surrounding shell
+   provides the circuit illustration, typography and accessible focus ring. */
+.conference-workspace { min-width: 0; }
+.conference-intro { align-items: center; }
+.conference-heading-icon, .conference-step-icon, .conference-hero-icon {
+  display: grid; place-items: center; flex: none; color: #eed5ec;
+  background: #c99bdd1b; border: 1px solid #d6a8df3a; border-radius: 13px;
+}
+.conference-heading-icon { width: 48px; height: 48px; }
+.conference-hero {
+  position: relative; display: flex; align-items: center; gap: 19px;
+  overflow: hidden; padding: 23px 25px; border: 1px solid #78567c8c;
+  border-radius: 16px; background: linear-gradient(110deg, #19121f, #2e1d36 64%, #422b41);
+  box-shadow: inset 0 1px #ffffff0a;
+}
+.conference-hero::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: url('./assets/circuit-pattern.svg') left 34% / 70% auto no-repeat,
+    radial-gradient(circle at 17% 45%, #d597c532, transparent 37%);
+}
+.conference-hero > * { position: relative; }
+.conference-hero-icon { width: 51px; height: 51px; background: #e1b6e921; }
+.conference-hero span { font: 700 9px system-ui, sans-serif; letter-spacing: .14em; color: #e0b8dd; direction: ltr; display: block; }
+.conference-hero h2 { font-size: 18px; margin: 8px 0 5px; }
+.conference-hero p { color: #e0ccdd; font-size: 11px; line-height: 2; max-width: 690px; margin: 0; }
+.conference-safety, .conference-notice, .conference-inline-warning {
+  display: flex; align-items: flex-start; gap: 9px; line-height: 2;
+  border-radius: 10px; font-size: 11px;
+}
+.conference-safety { margin: 14px 0 17px; padding: 12px 14px; color: #e6c9cc; background: #b8868020; border: 1px solid #c9959050; }
+.conference-safety svg, .conference-inline-warning svg { flex: none; margin-top: 2px; }
+.conference-safety p { margin: 0; }
+.conference-safety strong { color: #f7dfe0; }
+.conference-alert, .conference-notice, .conference-retry { margin: 0 0 14px; }
+.conference-notice { padding: 11px 14px; color: #c4e8d9; background: #71b99b18; border: 1px solid #76c5a346; }
+.conference-notice svg { flex: none; margin-top: 2px; }
+.conference-main-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(235px, 285px); gap: 15px; align-items: start; }
+.conference-main-column, .conference-side-column { min-width: 0; }
+.conference-section, .conference-side-card, .conference-projects {
+  border: 1px solid #49364d; border-radius: 13px;
+  background: linear-gradient(145deg, #1a141f, #120e17);
+  box-shadow: inset 0 1px #ffffff08;
+}
+.conference-section { padding: 21px; margin-bottom: 15px; }
+.conference-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 19px; }
+.conference-section-heading > div { min-width: 0; }
+.conference-section-heading span:not(.conference-step-icon) { font: 700 9px system-ui, sans-serif; letter-spacing: .11em; color: #d5aad5; direction: ltr; display: inline-block; }
+.conference-section-heading h2 { font-size: 16px; margin: 7px 0 4px; }
+.conference-section-heading p { font-size: 11px; line-height: 1.9; color: #b9abbc; margin: 0; }
+.conference-step-icon { width: 38px; height: 38px; border-radius: 11px; }
+.conference-create-form { display: flex; flex-direction: column; gap: 15px; }
+.conference-category { display: flex; flex-wrap: wrap; gap: 7px; }
+.conference-category button, .conference-outline {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 9px 11px; border: 1px solid #4b3a4e; border-radius: 8px;
+  background: #17121c; color: #d5c8d6; font-size: 10px; font-weight: 700;
+}
+.conference-category button.selected { background: #d19bd520; color: #f4d9ee; border-color: #bd8dbb; }
+.conference-category button:hover, .conference-outline:not(:disabled):hover { border-color: #d1a1d2; color: #fff3fc; }
+.conference-field, .conference-import-form label { display: block; color: #e3d8e5; font-size: 11px; font-weight: 700; }
+.conference-field > span { float: left; color: #aa98ad; font-size: 10px; font-weight: 400; }
+.conference-field textarea, .conference-import-form textarea, .conference-import-form input, .conference-import-form select {
+  width: 100%; display: block; margin-top: 7px; padding: 11px 12px;
+  border: 1px solid #55405a; border-radius: 9px; background: #100c15;
+  color: #f7eff8; font: inherit; line-height: 1.9; resize: vertical;
+}
+.conference-field textarea::placeholder, .conference-import-form textarea::placeholder, .conference-import-form input::placeholder { color: #9f91a1; }
+.conference-inline-warning { padding: 10px 12px; color: #f0d1ba; background: #b78b5920; border: 1px solid #c89d6d40; }
+.conference-subheading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.conference-subheading h3 { font-size: 12px; margin: 0 0 4px; }
+.conference-subheading p, .conference-help { color: #b9aabd; font-size: 10px; line-height: 1.95; margin: 0; }
+.conference-subheading > span { color: #e2bfe2; font-size: 10px; white-space: nowrap; }
+.conference-provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.conference-provider {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; min-width: 0;
+  padding: 12px; border: 1px solid #433448; border-radius: 10px; background: #110d17;
+  cursor: pointer; transition: border-color .15s, background .15s;
+}
+.conference-provider:hover { border-color: #896589; }
+.conference-provider.selected { border-color: #c697cb; background: #a46aa61c; }
+.conference-provider.unavailable { cursor: not-allowed; border-color: #38303b; background: #130f16; }
+.conference-provider input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.conference-provider:has(input:focus-visible) { outline: 2px solid #ecc0df; outline-offset: 2px; }
+.conference-provider-icon, .conference-answer-icon, .conference-summary-icon {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
+  color: #e7c3ec; background: #b184c522;
+}
+.conference-provider-icon.cloud, .conference-answer-icon.cloud { color: #afdaea; background: #70bdd61b; }
+.conference-provider-icon.agent, .conference-answer-icon.agent { color: #ebd3a8; background: #d4ab661e; }
+.conference-answer-icon.manual { color: #f0c7d4; background: #d590ad22; }
+.conference-provider-copy { flex: 1; min-width: 0; }
+.conference-provider-copy strong, .conference-provider-copy small, .conference-provider-copy em { display: block; overflow-wrap: anywhere; }
+.conference-provider-copy strong { color: #f5e9f4; font-size: 11px; line-height: 1.6; }
+.conference-provider-copy small { color: #c6b9c8; font-size: 10px; line-height: 1.8; margin-top: 4px; }
+.conference-provider-copy em { font-size: 9px; line-height: 1.8; font-style: normal; color: #d6c1d4; margin-top: 5px; }
+.conference-provider.unavailable .conference-provider-copy em { color: #c6a5a8; }
+.conference-provider-copy .conference-model-name { text-align: right; color: #bba9c0; }
+.conference-check { flex: none; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 5px; border: 1px solid #7e637f; color: #291831; }
+.conference-provider.selected .conference-check { background: #dfb2dd; border-color: #dfb2dd; }
+.conference-memory-picker { border: 1px solid #4d3a50; background: #110d16; border-radius: 9px; }
+.conference-memory-picker summary { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 11px 12px; color: #ebd5e8; font-size: 11px; font-weight: 700; list-style: none; }
+.conference-memory-picker summary::-webkit-details-marker, .conference-projects summary::-webkit-details-marker { display: none; }
+.conference-memory-picker summary span { margin-inline-start: auto; color: #c5aac6; font-size: 10px; }
+.conference-memory-picker > p { margin: 0; padding: 0 12px 10px; color: #c4b4c6; font-size: 10px; line-height: 1.9; }
+.conference-memory-list { display: grid; gap: 6px; max-height: 240px; overflow: auto; padding: 0 12px 12px; }
+.conference-memory-list label, .conference-consent label { display: flex; align-items: flex-start; gap: 9px; }
+.conference-memory-list label { padding: 9px; border: 1px solid #3d3041; border-radius: 7px; background: #1c1521; }
+.conference-memory-list input, .conference-consent input, .conference-answer-actions input { width: 15px; height: 15px; flex: none; accent-color: #d6a5d5; margin: 3px 0 0; }
+.conference-memory-list strong, .conference-memory-list small { display: block; overflow-wrap: anywhere; }
+.conference-memory-list strong { font-size: 10px; }
+.conference-memory-list small { color: #b9a9ba; font-size: 10px; line-height: 1.8; margin-top: 3px; }
+.conference-memory-content { white-space: pre-wrap; max-height: 120px; overflow: auto; }
+.conference-memory-picker > .conference-muted { padding: 0 12px 12px; }
+.conference-consent { display: grid; gap: 11px; padding: 13px; border: 1px solid #c4959755; border-radius: 9px; background: #b56c7820; color: #f0d8dc; }
+.conference-consent label { font-size: 11px; line-height: 2; font-weight: 400; cursor: pointer; }
+.conference-consent strong { color: #fff2f2; }
+.conference-start { align-self: flex-start; }
+.conference-side-card { padding: 15px; }
+.conference-side-heading, .conference-side-heading > div { display: flex; align-items: center; gap: 7px; }
+.conference-side-heading { justify-content: space-between; color: #ead3e9; font-size: 11px; }
+.conference-side-heading button, .conference-form-title button { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #604861; border-radius: 7px; background: #271c2c; color: #e7d2e7; }
+.conference-history { display: grid; gap: 7px; margin-top: 12px; max-height: 420px; overflow: auto; }
+.conference-history button { display: grid; gap: 4px; text-align: right; min-width: 0; padding: 10px; border: 1px solid #453549; border-radius: 8px; background: #110d16; color: #eee0ed; }
+.conference-history button.selected { border-color: #b686b5; background: #b782b820; }
+.conference-history strong { font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; }
+.conference-history small { font-size: 9px; color: #bdafbf; }
+.conference-history button > span { color: #dbb4da; font-size: 9px; }
+.conference-muted { color: #b8a8ba; font-size: 10px; line-height: 1.9; }
+.conference-side-note { display: flex; align-items: flex-start; gap: 8px; color: #cbb9ca; padding: 3px 2px; }
+.conference-side-note svg { flex: none; margin-top: 2px; color: #d5b2d6; }
+.conference-side-note p { font-size: 10px; line-height: 1.9; margin: 0; }
+.conference-loading { display: flex; align-items: center; justify-content: center; gap: 9px; color: #d6c3d6; padding: 60px; font-size: 12px; }
+@keyframes conference-spin { to { transform: rotate(360deg); } }
+.spin-icon { animation: conference-spin 1.2s linear infinite; }
+.conference-empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 35px 12px; border: 1px dashed #59425c; border-radius: 10px; background: #120e17; }
+.conference-empty > span { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; color: #deb8e5; background: #bd8ac820; }
+.conference-empty strong { font-size: 12px; }
+.conference-empty p { margin: 0; color: #c0b1c2; font-size: 10px; line-height: 1.9; }
+.conference-session-head, .conference-session-head > div, .conference-session-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.conference-session-head { justify-content: space-between; margin-bottom: 12px; }
+.conference-session-status, .conference-session-category, .conference-answer-status { display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; padding: 4px 7px; font-size: 9px; line-height: 1.7; }
+.conference-session-status { background: #9d80c62a; color: #e4c8ec; }
+.conference-session-status.failed, .conference-answer-status.error { color: #f2bfc3; background: #c76c7930; }
+.conference-session-status.completed, .conference-answer-status.success { color: #bce4ce; background: #65b78d25; }
+.conference-session-status.cancelled, .conference-session-status.interrupted, .conference-answer-status.cancelled { color: #e6c7af; background: #bd8a622a; }
+.conference-session-category { color: #d4c5d5; border: 1px solid #513e54; }
+.conference-session-tools button, .conference-answer-actions button, .conference-summary > button { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; color: #edc8e8; font-size: 10px; padding: 5px; }
+.conference-question { padding: 12px; background: #100c15; border: 1px solid #48364a; border-radius: 9px; }
+.conference-question small, .conference-question span { display: block; color: #b8a5b9; font-size: 10px; }
+.conference-question p, .conference-answer-text, .conference-summary p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 2; }
+.conference-question p { margin: 6px 0; color: #f1e7f0; }
+.conference-answer-list { display: grid; gap: 9px; margin: 12px 0; }
+.conference-answer { min-width: 0; padding: 12px; background: #15101a; border: 1px solid #473649; border-radius: 9px; }
+.conference-answer-head, .conference-answer-source { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.conference-answer-head { justify-content: space-between; flex-wrap: wrap; }
+.conference-answer-source > div { min-width: 0; }
+.conference-answer-source strong, .conference-answer-source small { display: block; overflow-wrap: anywhere; }
+.conference-answer-source strong { font-size: 11px; }
+.conference-answer-source small { margin-top: 3px; color: #bbaabc; font-size: 9px; line-height: 1.8; }
+.conference-answer-status { background: #9d80c626; color: #e5d0e7; }
+.conference-answer-text { color: #e8dce8; margin: 12px 0; }
+.conference-answer-warning { color: #efc7ab; font-size: 10px; line-height: 1.9; overflow-wrap: anywhere; }
+.conference-answer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; border-top: 1px solid #3e3041; padding-top: 9px; }
+.conference-answer-actions label { display: inline-flex; align-items: center; gap: 6px; color: #dfd0df; font-size: 10px; cursor: pointer; }
+.conference-answer-actions input { margin: 0; }
+.conference-answer-actions small { color: #b9a8ba; font-size: 9px; }
+.conference-action-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.conference-outline.highlight { background: #bb87c41e; color: #f2d6ed; border-color: #9e729f; }
+.conference-outline:disabled { cursor: not-allowed; opacity: .55; }
+.conference-import-form { display: grid; gap: 11px; margin-top: 15px; padding: 14px; border: 1px solid #6c4c6c; border-radius: 10px; background: #211625; }
+.conference-import-form p { margin: 0; color: #d3bdd0; font-size: 10px; line-height: 1.9; }
+.conference-form-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; }
+.conference-import-form .button { justify-self: start; }
+.conference-arena-coordination { margin-top: 17px; padding: 14px; border: 1px solid #765d7955; border-radius: 10px; background: #281d2b; }
+.conference-arena-coordination .conference-subheading { margin-top: 0; }
+.conference-arena-review { margin-top: 12px; }
+.conference-arena-review > p { margin: 0; font-size: 11px; line-height: 2; }
+.conference-arena-payload { max-height: 300px; overflow: auto; padding: 10px; border: 1px solid #c4959744; border-radius: 7px; background: #1b151d; }
+.conference-arena-payload strong { font-size: 11px; }
+.conference-arena-payload p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 2; }
+.conference-arena-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.conference-summary { margin-top: 15px; padding: 14px; border: 1px solid #a478a0; border-radius: 10px; background: linear-gradient(135deg, #36243a, #211822); }
+.conference-summary > div { display: flex; gap: 9px; align-items: center; }
+.conference-summary strong, .conference-summary small { display: block; }
+.conference-summary strong { font-size: 11px; }
+.conference-summary small { margin-top: 4px; color: #d1b9d0; font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; }
+.conference-summary p { color: #faeff9; margin: 12px 0; }
+.conference-summary .conference-summary-warning { color: #f0c8ad; }
+.conference-summary > button { margin-top: 7px; }
+.conference-projects { margin: 0 0 16px; padding: 0 17px; }
+.conference-projects summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; list-style: none; padding: 16px 0; }
+.conference-projects summary > span:first-child { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 3px 6px; }
+.conference-projects summary svg { color: #dab5dd; }
+.conference-projects summary strong { font-size: 11px; }
+.conference-projects summary small { grid-column: 2; color: #bdadbf; font-size: 10px; }
+.conference-details-plus { color: #d9b3d8; font-size: 22px; line-height: 1; }
+.maus-phone-guide { margin: 0 0 15px; border: 1px solid #745b72; border-radius: 13px; background: linear-gradient(130deg, #211827, #17111c); }
+.maus-phone-guide summary { display: flex; align-items: center; gap: 11px; cursor: pointer; list-style: none; padding: 14px 16px; }
+.maus-phone-guide summary::-webkit-details-marker { display: none; }
+.maus-phone-guide summary:focus-visible { outline: 2px solid #ecc0df; outline-offset: 2px; border-radius: 12px; }
+.maus-phone-guide summary > span:nth-child(2) { min-width: 0; flex: 1; }
+.maus-phone-guide summary strong, .maus-phone-guide summary small { display: block; }
+.maus-phone-guide summary strong { color: #f6e8f2; font-size: 12px; }
+.maus-phone-guide summary small { margin-top: 5px; color: #cdbbc9; font-size: 10px; }
+.maus-phone-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid #bd93b744; border-radius: 10px; color: #efd5e9; background: #ba8cbb20; }
+.maus-phone-guide[open] .conference-details-plus { transform: rotate(45deg); }
+.maus-phone-body { padding: 0 16px 16px; color: #e2d2df; font-size: 11px; line-height: 2; overflow-wrap: anywhere; }
+.maus-phone-body p { margin: 0 0 10px; }
+.maus-phone-body ol { margin: 0 0 12px; padding-inline-start: 21px; }
+.maus-phone-body li { margin-bottom: 7px; }
+.maus-phone-body pre { max-width: 100%; overflow-x: auto; margin: 7px 0 10px; padding: 10px; border: 1px solid #59445c; border-radius: 8px; background: #100c15; color: #f1d9ec; direction: ltr; text-align: left; font: 11px/1.8 ui-monospace, monospace; }
+.maus-phone-body pre:focus-visible { outline: 2px solid #ecc0df; outline-offset: 2px; }
+.maus-phone-body strong { color: #f6e8f2; }
+.maus-phone-warning { display: flex; gap: 9px; margin: 10px 0; padding: 11px; color: #f0d1ba; border: 1px solid #c89d6d40; border-radius: 9px; background: #b78b5920; }
+.maus-phone-warning svg { flex: none; margin-top: 3px; }
+.maus-phone-warning p { margin: 0; }
+.maus-phone-links { display: flex; flex-wrap: wrap; gap: 9px 15px; }
+.maus-phone-links a { display: inline-flex; align-items: center; gap: 4px; color: #f0cbea; font-weight: 700; text-decoration: underline; }
+.conference-project-intro, .conference-project-note { font-size: 10px; color: #cbbacd; line-height: 1.9; }
+.conference-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.conference-project { min-width: 0; padding: 12px; border: 1px solid #49384c; border-radius: 9px; background: #100d15; }
+.conference-project > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.conference-project strong { font: 700 11px system-ui, sans-serif; color: #f1ddef; overflow-wrap: anywhere; }
+.conference-project > div span { color: #cdb7cc; font-size: 9px; }
+.conference-project p, .conference-project small { display: block; color: #c7b9c8; font-size: 10px; line-height: 1.9; }
+.conference-project small { color: #e0c0d9; }
+.conference-project a { display: inline-flex; align-items: center; gap: 4px; margin-top: 9px; color: #edc3e6; font-size: 10px; font-weight: 700; text-decoration: underline; }
+.memory-footer span { min-width: 0; overflow-wrap: anywhere; line-height: 1.8; }
+.memory-footer time { flex: none; }
+@media (max-width: 1120px) {
+  .conference-main-layout { grid-template-columns: 1fr; }
+  .conference-side-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .conference-side-column .local-model-picker { margin: 0; }
+  .conference-side-note { grid-column: 1 / -1; }
+}
+@media (max-width: 650px) {
+  .conference-intro { flex-direction: row; }
+  .conference-heading-icon { width: 40px; height: 40px; }
+  .conference-hero { align-items: flex-start; padding: 19px; gap: 12px; }
+  .conference-hero-icon { width: 42px; height: 42px; }
+  .conference-hero h2 { font-size: 15px; }
+  .conference-section { padding: 16px; }
+  .conference-side-column { grid-template-columns: 1fr; }
+  .conference-side-note { grid-column: auto; }
+}
+@media (max-width: 450px) {
+  .conference-provider-grid, .conference-project-grid { grid-template-columns: 1fr; }
+  .conference-category { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .conference-category button { white-space: normal; }
+  .conference-session-head { align-items: flex-start; }
+  .conference-start { align-self: stretch; }
+}

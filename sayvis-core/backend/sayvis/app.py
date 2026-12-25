@@ -12,9 +12,14 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
+from .body_limit import VoiceBodyLimitMiddleware
+from .conference_api import register_conference_routes
 from .database import Database
 from .models import Credentials, MemoryCreate, MemoryUpdate, MissionCreate, MissionUpdate, Setup
 from .security import LoginLimiter, csrf_for_session, new_session_token, password_hash, session_hash, verify_password
+from .team_api import register_team_routes
+from .voice_api import register_voice_routes
+from .web_studio import preview_policy, register_studio_routes
 
 COOKIE = "sayvis_session"
 
@@ -32,6 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="SAYVIS Core", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.database = database
     app.state.settings = settings
+    # The safety-header middleware below wraps this, so even 413s have the
+    # standard security headers. This also limits bodies without Content-Length.
+    app.add_middleware(VoiceBodyLimitMiddleware)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _exc: RequestValidationError):
@@ -55,18 +63,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'"
-        if not settings.allow_embed:
-            policy += "; frame-ancestors 'none'"
-            response.headers["X-Frame-Options"] = "DENY"
+        # This allows the app's own origin to request microphone access; the
+        # browser and, when embedded, the parent iframe must still grant it.
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+        preview_paths = {"/studio-preview/static": "static", "/studio-preview/interactive": "interactive"}
+        preview_mode = preview_paths.get(request.url.path)
+        if preview_mode:
+            # The frame is deliberately opaque-origin and has no access to the
+            # application session. This is browser isolation, not a resource or
+            # network sandbox; frame navigation is still possible.
+            policy = preview_policy(preview_mode, settings.allow_embed)
+            response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+            if not settings.allow_embed:
+                response.headers["X-Frame-Options"] = "SAMEORIGIN"
+            response.headers["Cache-Control"] = "no-store"
+        else:
+            policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'self'"
+            if not settings.allow_embed:
+                policy += "; frame-ancestors 'none'"
+                response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = policy
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
     def current_session(request: Request) -> Session | None:
-        token = request.cookies.get(COOKIE, "")
+        # This explicitly opt-in mode is for non-sensitive embedded demos only.
+        # Normal installations use the HttpOnly cookie and ignore this header.
+        token = request.headers.get("X-Sayvis-Preview-Session", "") if settings.demo_header_session else request.cookies.get(COOKIE, "")
         if not token or len(token) > 128:
             return None
         owner = database.session(session_hash(token))
@@ -86,16 +110,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return session
 
     def set_session_cookie(response: Response, token: str) -> None:
-        response.set_cookie(
-            COOKIE, token, max_age=settings.session_seconds, path="/",
-            secure=settings.secure_cookie, httponly=True, samesite="strict",
-        )
+        if not settings.demo_header_session:
+            response.set_cookie(
+                COOKIE, token, max_age=settings.session_seconds, path="/",
+                secure=settings.secure_cookie, httponly=True, samesite="strict",
+            )
 
     def public_user(owner: dict) -> dict:
         return {"username": owner["username"], "display_name": owner["display_name"]}
 
     def result_for(token: str, owner: dict) -> dict:
-        return {"user": public_user(owner), "csrf": csrf_for_session(token)}
+        result = {"user": public_user(owner), "csrf": csrf_for_session(token), "demo_mode": settings.demo_header_session}
+        if settings.demo_header_session:
+            result["preview_session"] = token
+        return result
 
     def rate_key(request: Request, action: str) -> str:
         return f"{request.client.host if request.client else 'unknown'}:{action}"
@@ -117,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "needs_setup": not exists,
             "setup_enabled": not exists and len(settings.setup_token) >= 24,
+            "demo_mode": settings.demo_header_session,
             "user": public_user(session.owner) if session else None,
             "csrf": csrf_for_session(session.raw_token) if session else None,
         }
@@ -164,7 +193,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/auth/logout")
     def logout(response: Response, session: Session = Depends(require_write)):
         database.end_session(session_hash(session.raw_token))
-        response.delete_cookie(COOKIE, path="/", secure=settings.secure_cookie, httponly=True, samesite="strict")
+        if not settings.demo_header_session:
+            response.delete_cookie(COOKIE, path="/", secure=settings.secure_cookie, httponly=True, samesite="strict")
         return {"ok": True}
 
     @app.get("/api/missions")
@@ -218,6 +248,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/activity")
     def activity(_session: Session = Depends(require_session)):
         return database.events()
+
+    register_team_routes(app, database, settings, require_session, require_write)
+    register_voice_routes(app, settings, app.state.team_runner.model, require_session, require_write)
+    register_conference_routes(app, database, settings, require_session, require_write)
+    register_studio_routes(app, database, app.state.team_runner.model, require_session, require_write)
 
     if settings.frontend_dir and Path(settings.frontend_dir).is_dir():
         # All API paths above win; everything else is the local bundled frontend.

@@ -16,7 +16,7 @@ import com.example.sayvis.net.SayvisNet
  *   1) SCAN  — keyless GitHub search (same working pattern as the v4 engine
  *              tuner: api.github.com with a proper User-Agent).
  *   2) IDENTIFY — pure scoring flags the special items (Kotlin/Compose/
- *              trading-engine relevance, stars, permissive licence).
+ *              assistant/automation relevance, stars, permissive licence).
  *   3) SELECT — the owner ticks the hits worth merging.
  *   4) MERGE — selected items are fetched (top-level file list + README head),
  *              staged into a persisted integration registry, and exported as
@@ -48,7 +48,7 @@ class GithubIntegrator(private val client: okhttp3.OkHttpClient = SayvisNet.clie
             if (stars >= 100) s += 1
             if (stars >= 1000) s += 1
             if (license.isNotEmpty() && !license.contains("GPL", ignoreCase = true)) s += 1
-            if (listOf("trading", "bot", "engine", "market", "assistant", "voice").any { d.contains(it) }) s += 2
+            if (listOf("bot", "engine", "assistant", "voice").any { d.contains(it) }) s += 2
             return s.coerceAtMost(10)
         }
 

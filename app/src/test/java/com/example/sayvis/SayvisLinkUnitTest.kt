@@ -69,12 +69,12 @@ class SayvisLinkUnitTest {
         assertEquals("01", LinkCenter.CODE.THINKING.code)
         assertTrue(LinkCenter.CODE.THINKING.fa.contains("فکر"))
         assertTrue(LinkCenter.CODE.OFFLINE_SWITCH.fa.contains("متصل") || LinkCenter.CODE.OFFLINE_SWITCH.fa.contains("حاکم"))
-        assertEquals(11, LinkCenter.CODE.entries.size)
+        assertEquals(10, LinkCenter.CODE.entries.size)
     }
 
     @Test
     fun status_history_is_capped_and_newest_first() {
-        repeat(32) { LinkCenter.push(LinkCenter.CODE.MARKET_LIVE, "h$it") }
+        repeat(32) { LinkCenter.push(LinkCenter.CODE.AI_LINKED, "h$it") }
         val history = LinkCenter.statusHistory.value
         assertEquals(30, history.size)
         assertEquals("h31", history.first().detail)
@@ -86,14 +86,14 @@ class SayvisLinkUnitTest {
     fun planner_extracts_bulleted_steps_as_tasks() {
         val report = """
             برای رسیدن به هدف این‌ها لازم است:
-            - حساب آزمایشی در بروکر بساز
+            - در دورهٔ آموزشی ثبت نام کن
             ۱. کتابخانهٔ نمودار را نصب کن
-            • ثبت تنظیمات و اجرای اولین بک‌تست ضروری است
+            • ثبت تنظیمات و اجرای اولین پروژه ضروری است
             این جمله خیلی طولانی است و تکرار می‌شود این جمله خیلی طولانی است و تکرار می‌شود این جمله خیلی طولانی است و تکرار می‌شود این جمله خیلی طولانی است و تکرار می‌شود
         """.trimIndent()
         val tasks = MissionPlanner.tasksFromReport(report)
         assertTrue(tasks.size >= 2)
-        assertTrue(tasks.any { it.contains("حساب آزمایشی") })
+        assertTrue(tasks.any { it.contains("دورهٔ آموزشی") })
         assertTrue(tasks.any { it.contains("کتابخانه") })
     }
 
@@ -116,18 +116,18 @@ class SayvisLinkUnitTest {
 
     @Test
     fun ingest_note_classifies_preference_goal_and_habit() {
-        val pref = CognitiveIngest.extract(CognitiveIngest.Source.NOTE, "دوست دارم ترید را شب انجام بدهم")
+        val pref = CognitiveIngest.extract(CognitiveIngest.Source.NOTE, "دوست دارم شب‌ها کتاب بخوانم")
         assertEquals(UicCategory.PREFERENCES, pref[0].category)
-        val habit = CognitiveIngest.extract(CognitiveIngest.Source.NOTE, "هر روز صبح چارت را بررسی می‌کنم")
+        val habit = CognitiveIngest.extract(CognitiveIngest.Source.NOTE, "هر روز صبح پیاده‌روی می‌کنم")
         assertEquals(UicCategory.HABITS, habit[0].category)
-        val goal = CognitiveIngest.extract(CognitiveIngest.Source.NOTE, "هدف من رسیدن به حساب ۱۰هزار دلاری است")
+        val goal = CognitiveIngest.extract(CognitiveIngest.Source.NOTE, "هدف من یادگیری برنامه‌نویسی است")
         assertEquals(UicCategory.GOALS, goal[0].category)
     }
 
     @Test
     fun ingest_search_keywords_strip_stopwords() {
-        val kw = CognitiveIngest.keywords("قیمت طلا و دلار در بازار")
-        assertTrue(kw.contains("طلا"))
+        val kw = CognitiveIngest.keywords("آموزش برنامه‌نویسی و طراحی رابط")
+        assertTrue(kw.contains("آموزش"))
         assertFalse(kw.contains("و"))
         assertTrue(kw.size <= 3)
     }
@@ -143,11 +143,11 @@ class SayvisLinkUnitTest {
     // ------------------------------------------------------------ github scoring
 
     @Test
-    fun github_score_flags_kotlin_trading_special_items() {
-        val s = GithubIntegrator.score("A kotlin trading engine with market data", "Kotlin", "MIT", 1500, listOf("trading", "kotlin"))
+    fun github_score_flags_kotlin_assistant_items() {
+        val s = GithubIntegrator.score("A kotlin assistant engine for voice", "Kotlin", "MIT", 1500, listOf("assistant", "kotlin"))
         assertTrue(s >= GithubIntegrator.SPECIAL_THRESHOLD)
         assertTrue(GithubIntegrator.score("", "", "", 3, emptyList()) < GithubIntegrator.SPECIAL_THRESHOLD)
-        val gpl = GithubIntegrator.score("kotlin trading engine", "Kotlin", "GPL-3.0", 1500, listOf("trading"))
+        val gpl = GithubIntegrator.score("kotlin assistant engine", "Kotlin", "GPL-3.0", 1500, listOf("assistant"))
         assertTrue(gpl < s)
     }
 

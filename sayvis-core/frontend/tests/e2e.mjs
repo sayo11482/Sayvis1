@@ -26,6 +26,45 @@ try {
   await page.getByRole('heading', { name: /سلام کاربر آزمایشی/ }).waitFor()
   await page.getByRole('heading', { name: 'هنوز مأموریتی ثبت نشده' }).waitFor()
   if (process.env.SAYVIS_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.SAYVIS_SCREENSHOT_DIR}/dashboard-empty.png`, fullPage: true })
+
+  // A stored decision session retains its identifier and content, while its
+  // category is presented as general decision support rather than trading.
+  const oldSessionId = await page.evaluate(async () => {
+    const csrf = (await (await fetch('/api/auth/status')).json()).csrf
+    const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
+    const response = await fetch('/api/conference/sessions', { method: 'POST', headers,
+      body: JSON.stringify({ question: 'موضوع قدیمی آزمایشی بازار', category: 'decision', providers: [], memory_ids: [] }) })
+    if (response.status !== 202) throw new Error('Could not create synthetic legacy session')
+    const old = await response.json()
+    const imported = await fetch(`/api/conference/sessions/${old.id}/imports`, { method: 'POST', headers,
+      body: JSON.stringify({ source_label: 'منبع قدیمی', content: 'محتوای قبلی دست‌نخورده است.' }) })
+    if (imported.status !== 201) throw new Error('Could not create synthetic historical answer')
+    return old.id
+  })
+  const navigation = page.getByRole('navigation', { name: 'منوی اصلی' })
+  await navigation.getByRole('button', { name: 'کنفرانس هوش‌ها', exact: true }).click()
+  await page.getByRole('heading', { name: 'میز کنفرانس هوش‌ها' }).waitFor()
+  await page.getByText('محتوای قبلی دست‌نخورده است.').waitFor()
+  assert.equal(await page.locator('.conference-session-category').innerText(), 'تصمیم‌گیری')
+  await page.getByRole('button', { name: 'تصمیم‌گیری', exact: true }).click()
+  await page.getByText('این تحلیل صرفاً اطلاعاتی است؛ فرض‌ها و محاسبات را مستقل بررسی کنید. تصمیم نهایی با شماست.').waitFor()
+  assert.equal(await page.getByRole('button', { name: 'مالی و تصمیم', exact: true }).count(), 0)
+  const localProvider = page.getByRole('checkbox', { name: 'انتخاب مدل محلی SAYVIS' })
+  if (await localProvider.isChecked()) await localProvider.uncheck()
+  await page.getByLabel(/سؤال یا متن برای تحلیل/).fill('برای برنامه‌ریزی پروژه گزینه‌ها را مقایسه کن')
+  const created = page.waitForResponse(response => response.url().endsWith('/api/conference/sessions') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: 'ساخت جلسهٔ دستی', exact: true }).click()
+  const decisionResponse = await created
+  assert.equal(decisionResponse.status(), 202)
+  assert.equal((await decisionResponse.json()).category, 'decision')
+  await page.locator('.conference-history button').filter({ hasText: 'موضوع قدیمی آزمایشی بازار' }).click()
+  await page.getByText('محتوای قبلی دست‌نخورده است.').waitFor()
+  const old = await page.evaluate(async id => (await (await fetch(`/api/conference/sessions/${id}`)).json()), oldSessionId)
+  assert.equal(old.category, 'decision')
+  assert.equal(old.answers[0].content, 'محتوای قبلی دست‌نخورده است.')
+  await navigation.getByRole('button', { name: 'نمای کلی', exact: true }).click()
+  await page.getByRole('heading', { name: /سلام کاربر آزمایشی/ }).waitFor()
+
   // A failed data load must not be displayed as an empty, healthy dashboard.
   expectedNetworkFailure = true
   await page.route('**/api/missions', route => route.abort('internetdisconnected'))
@@ -126,7 +165,7 @@ try {
   await page.getByRole('button', { name: 'ورود به فضای کاری' }).click()
   await page.getByRole('heading', { name: 'هنوز مأموریتی ثبت نشده' }).waitFor()
   assert.deepEqual(errors, [], `browser errors: ${errors.join('; ')}`)
-  console.log('PASS: setup, login/logout and revoked-session recovery, mission and memory CRUD, failed-refresh recovery without duplicates, XSS-safe rendering, reload, mobile layouts')
+  console.log('PASS: decision-category compatibility, setup, login/logout and revoked-session recovery, mission and memory CRUD, failed-refresh recovery, XSS-safe rendering, reload, mobile layouts')
 } finally {
   await context.close()
   await browser.close()

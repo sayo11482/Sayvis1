@@ -9,13 +9,11 @@ on:
     paths:
       - 'sayvis-core/**'
       - 'app/src/**'
-      - 'tools/test_market_data_twin.py'
       - '.github/workflows/sayvis-core.yml'
   pull_request:
     paths:
       - 'sayvis-core/**'
       - 'app/src/**'
-      - 'tools/test_market_data_twin.py'
       - '.github/workflows/sayvis-core.yml'
   workflow_dispatch:
 
@@ -41,8 +39,6 @@ jobs:
       - name: Test persistence, authentication and backup
         working-directory: sayvis-core
         run: PYTHONPATH=backend python -m pytest -q
-      - name: Run independent Android regression twin
-        run: python tools/test_market_data_twin.py
       - name: Install frontend dependencies
         working-directory: sayvis-core/frontend
         run: npm ci --no-audit --no-fund

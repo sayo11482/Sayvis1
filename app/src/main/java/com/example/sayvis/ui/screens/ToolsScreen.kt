@@ -31,8 +31,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.CameraFront
-import androidx.compose.material.icons.filled.CandlestickChart
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -73,7 +71,6 @@ data class ToolCounts(
     val uicAttributes: Int = 0,
     val devices: Int = 0,
     val scripts: Int = 0,
-    val gatewayConnected: Boolean = false,
     val persianDigits: Boolean = true
 )
 
@@ -101,16 +98,11 @@ fun ToolsScreen(
         ToolEntry(SayvisScreen.AWARE, Icons.Default.Radar, SayvisGreenSuccess, "tool_aware"),
         ToolEntry(SayvisScreen.SIMULATION, Icons.Default.AutoGraph, SayvisGold, "tool_simulation")
     )
-    val moneyTools = listOf(
-        ToolEntry(SayvisScreen.GATEWAY, Icons.Default.SwapHoriz, SayvisGreenSuccess, "tool_gateway"),
-        ToolEntry(SayvisScreen.TRADING, Icons.Default.AutoGraph, SayvisCyan, "tool_trading")
-    )
     val systemTools = listOf(
         ToolEntry(SayvisScreen.ARENA_AGENT, Icons.Default.AutoAwesome, SayvisGold, "tool_arena_agent"),
         ToolEntry(SayvisScreen.ROBOT, Icons.Default.SmartToy, SayvisCyan, "tool_robot"),
         ToolEntry(SayvisScreen.AGENT, Icons.Default.TravelExplore, SayvisGold, "tool_agent"),
         ToolEntry(SayvisScreen.MIRROR, Icons.Default.CameraFront, SayvisGreenSuccess, "tool_mirror"),
-        ToolEntry(SayvisScreen.MARKETS, Icons.Default.CandlestickChart, SayvisGold, "tool_markets"),
         ToolEntry(SayvisScreen.AVATAR, Icons.Default.Mic, SayvisGreenSuccess, "tool_avatar_listen"),
         ToolEntry(SayvisScreen.SCRIPTS, Icons.Default.Code, SayvisGold, "tool_scripts"),
         ToolEntry(SayvisScreen.SECURITY, Icons.Default.Security, SayvisRedAlert, "tool_security")
@@ -140,11 +132,6 @@ fun ToolsScreen(
 
         groupHeader(s.toolsGroupMind)
         items(mindTools, key = { it.testTag }) { entry ->
-            ToolCard(entry = entry, counts = counts, isPersian = isPersian, onNavigate = onNavigate)
-        }
-
-        groupHeader(s.toolsGroupMoney)
-        items(moneyTools, key = { it.testTag }) { entry ->
             ToolCard(entry = entry, counts = counts, isPersian = isPersian, onNavigate = onNavigate)
         }
 
@@ -250,8 +237,6 @@ private fun toolTitle(screen: SayvisScreen, s: com.example.sayvis.i18n.SayvisStr
     SayvisScreen.UIC -> s.toolUic
     SayvisScreen.AWARE -> s.toolAware
     SayvisScreen.SIMULATION -> s.toolSimulation
-    SayvisScreen.GATEWAY -> s.toolGateway
-    SayvisScreen.TRADING -> s.toolTrading
     SayvisScreen.AVATAR -> s.toolAvatarListen
     SayvisScreen.ROBOT -> s.toolRobot
     SayvisScreen.SCRIPTS -> s.toolScripts
@@ -265,8 +250,6 @@ private fun toolHint(screen: SayvisScreen, s: com.example.sayvis.i18n.SayvisStri
     SayvisScreen.UIC -> s.toolUicHint
     SayvisScreen.AWARE -> s.toolAwareHint
     SayvisScreen.SIMULATION -> s.toolSimulationHint
-    SayvisScreen.GATEWAY -> s.toolGatewayHint
-    SayvisScreen.TRADING -> s.toolTradingHint
     SayvisScreen.AVATAR -> s.toolAvatarListenHint
     SayvisScreen.ROBOT -> s.toolRobotHint
     SayvisScreen.SCRIPTS -> s.toolScriptsHint
@@ -285,8 +268,5 @@ private fun toolBadge(screen: SayvisScreen, counts: ToolCounts, isPersian: Boole
         ?.let { PersianFormat.digits(it.toString(), counts.persianDigits) }
     SayvisScreen.SCRIPTS -> counts.scripts.takeIf { it > 0 }
         ?.let { PersianFormat.digits(it.toString(), counts.persianDigits) }
-    SayvisScreen.GATEWAY -> if (counts.gatewayConnected) {
-        if (isPersian) "متصل" else "Live"
-    } else null
     else -> null
 }

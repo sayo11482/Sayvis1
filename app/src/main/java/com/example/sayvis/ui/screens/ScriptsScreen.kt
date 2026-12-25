@@ -75,7 +75,7 @@ import com.example.sayvis.ui.theme.SayvisSurface
  *
  * This is the "ability to write code" surface: the owner authors rules, validates them
  * against a real parser, runs them and reads the console. The interpreter never performs
- * I/O itself — it returns effects that the ViewModel pushes through the zero-trust gate.
+ * I/O itself — it returns effects that the ViewModel handles after a successful run.
  */
 @Composable
 fun ScriptsScreen(
@@ -151,7 +151,7 @@ fun ScriptsScreen(
                 OutlinedTextField(
                     value = gitQuery.value,
                     onValueChange = { gitQuery.value = it },
-                    placeholder = { Text(if (isPersian) "چه چیز خاصی؟ مثلاً: kotlin trading engine" else "What's special? e.g.: kotlin trading engine", fontSize = 10.5.sp) },
+                    placeholder = { Text(if (isPersian) "چه چیز خاصی؟ مثلاً: kotlin automation assistant" else "What's special? e.g.: kotlin automation assistant", fontSize = 10.5.sp) },
                     modifier = Modifier.fillMaxWidth().testTag("git_search_input"),
                     textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.5.sp, color = SayvisSilver),
                     singleLine = true
@@ -442,7 +442,11 @@ private fun ScriptRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Row {
-                    IconButton(onClick = onRun, modifier = Modifier.size(32.dp).testTag("script_run_${script.id}")) {
+                    IconButton(
+                        onClick = onRun,
+                        enabled = script.trigger != ScriptTrigger.MARKET,
+                        modifier = Modifier.size(32.dp).testTag("script_run_${script.id}")
+                    ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = s.runScript, tint = SayvisGreenSuccess, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
@@ -453,10 +457,13 @@ private fun ScriptRow(
                     }
                 }
                 SayvisToggleRow(
-                    label = if (script.enabled) s.enableScript else (if (isPersian) "غیرفعال" else "Disabled"),
+                    label = if (script.trigger == ScriptTrigger.MARKET) {
+                        if (isPersian) "رویداد قدیمی غیرفعال است" else "Legacy trigger disabled"
+                    } else if (script.enabled) s.enableScript else (if (isPersian) "غیرفعال" else "Disabled"),
                     hint = null,
-                    checked = script.enabled,
-                    onCheckedChange = onToggle
+                    checked = script.enabled && script.trigger != ScriptTrigger.MARKET,
+                    onCheckedChange = onToggle,
+                    enabled = script.trigger != ScriptTrigger.MARKET
                 )
             }
         }
@@ -495,9 +502,13 @@ private fun ScriptEditor(
         )
         SayvisOptionRow(
             label = s.scriptTrigger,
-            options = ScriptTrigger.entries.map { it.label(isPersian) },
-            selectedIndex = ScriptTrigger.entries.indexOf(draft.trigger),
-            onSelect = { onDraftChange(draft.copy(trigger = ScriptTrigger.entries[it])) }
+            options = ScriptTrigger.available.map { it.label(isPersian) },
+            selectedIndex = ScriptTrigger.available.indexOf(draft.trigger),
+            hint = if (draft.trigger == ScriptTrigger.MARKET) {
+                if (isPersian) "رویداد قدیمی غیرفعال است؛ متن اسکریپت حفظ شده است."
+                else "The legacy trigger is disabled; the script text is preserved."
+            } else null,
+            onSelect = { onDraftChange(draft.copy(trigger = ScriptTrigger.available[it])) }
         )
 
         SayvisDivider()
@@ -540,7 +551,7 @@ private fun ScriptEditor(
             label = if (isPersian) "خواستهٔ شما به زبان ساده" else "Describe what you want in plain words",
             value = idea,
             onValueChange = { idea = it },
-            hint = if (isPersian) "مثلاً: وقتی طلا از ۲۶۰۰ رد شد خبرم کن" else "e.g. tell me when gold crosses 2600",
+            hint = if (isPersian) "مثلاً: وقتی شارژ باتری کم شد خبرم کن" else "e.g. notify me when the battery is low",
             singleLine = false,
             minLines = 2
         )
@@ -574,7 +585,7 @@ private fun ScriptEditor(
                 label = s.runScript,
                 onClick = { onRunNow(draft) },
                 modifier = Modifier.weight(1f),
-                enabled = validation.valid && draft.name.isNotBlank(),
+                enabled = validation.valid && draft.name.isNotBlank() && draft.trigger != ScriptTrigger.MARKET,
                 tone = ButtonTone.SUCCESS
             )
         }

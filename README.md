@@ -5,11 +5,39 @@
 ## Core Philosophical Tenets
 - **Human Sovereignty**: The human owner maintains irrevocable supreme authority over all actions and data.
 - **Zero Trust**: No AI model, remote server, background agent, or external hardware peripheral is implicitly trusted.
-- **Explicit Consent**: Actions categorized above passive observation require cryptographically logged human authorization.
+- **Owner Control**: Action safeguards vary by feature; script webhooks require automation enabled and the emergency lock off, but do not ask separately before each send.
 - **Offline-First & Graceful Degradation**: Core cognition, mission tracking, UIC epistemic review, and local decision simulation operate completely offline without active internet connectivity.
 - **Tamper-Evident Security**: All audit events are hashed into a cryptographic SHA-256 event chain.
 
 ---
+
+## Trading separation
+
+The active Android and desktop source no longer contains built-in trading, market
+polling, broker connections or order routing. The former source and tests are retained
+under [`separated-trading/legacy-snapshot/`](separated-trading/legacy-snapshot/); that snapshot
+is **not** a runnable standalone product. Existing trading settings and vault slots
+are retained for recovery, not used by SAYVIS. Vault protection depends on device
+Keystore availability; the legacy fallback is obfuscation, not encryption. Legacy scripts are retained, while
+`MARKET` triggers and built-in trading actions are disabled. Generic script webhooks can
+still contact arbitrary URLs without per-send confirmation, so review old scripts before
+running them. Existing missions and history are not deleted. See [the separation notes](separated-trading/README.md)
+before moving or restoring any data. An Android/desktop rebuild is required to ship these source changes.
+
+## Windows workbench (experimental)
+
+A separate Persian Windows workbench prototype is available in
+[`desktop/workbench/`](desktop/workbench/README.md). It does not replace the existing
+Kotlin desktop or other editions. The hosted preview is UI-only, and the Windows
+portable bundle, online providers, and GPU have not been verified on a real device.
+See its README for model/skill consent, data boundaries, tests, and build limitations.
+
+## Development skills
+
+Selected, adapted developer skill documents, source commits, licenses, and usage
+limits are listed in [`.agents/skills/README.md`](.agents/skills/README.md).
+They are separate from skills installed in the product. Automatic discovery by a
+particular agent environment has not been verified.
 
 ## Architectural Modules
 1. **User Cognitive Model (UIC)**: Epistemic knowledge tracking (`OBSERVED`, `INFERRED`, `CONFIRMED`, `REVOKED`) with confidence metrics (0.0 to 1.0) and provenance auditing.
@@ -17,12 +45,10 @@
 3. **AI Orchestrator**: Multi-provider bridge (Gemini, OpenRouter, Groq, any OpenAI-compatible endpoint) with local cognitive reasoning fallback. **Providers and keys are configured at runtime from Settings.**
 4. **Zero-Trust Permission Engine**: Risk classification (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) with hardware/software killswitch.
 5. **Missions Engine**: Hierarchical breakdown of macro goals into objectives, tasks, and subtasks.
-6. **Trading Terminal Gateway**: MetaTrader 4/5 connection through a bridge (MetaApi, a self-hosted Expert Advisor service, or a local paper simulator), with multi-layer order gating.
-7. **LIT (Liquidity Intelligence & Trading)**: Analytical order-flow and market-structure engine, paper-trading by default.
-8. **Scripting & Automation**: A small line-based rule language the owner writes in-app; scripts emit effects that pass through the zero-trust gate and never perform I/O themselves.
-9. **Life Simulation Engine**: Probabilistic scenario analysis for career, financial, and strategic life decisions.
-10. **Sovereign Avatar**: Real-time cybernetic canvas state visualizer displaying cognitive, communicative, and security posture.
-11. **Floating Avatar & Ambient Listening**: A small draggable chat-head avatar (foreground service with `microphone` type + `SYSTEM_ALERT_WINDOW`) that stays on screen over the launcher after Home. It listens on-device with an adaptive VAD, builds a 26-dimensional voice-print (log-mel + F0 + centroid) from three enrollment samples, and recognises the owner's voice offline — tap opens SAYVIS, drag moves, long-press stops. Nothing is recorded, stored as audio, or uploaded.
+6. **Scripting & Automation**: A small line-based rule language the owner writes in-app; the interpreter produces effects, and the app handles them only after a successful run. Webhooks check automation and the emergency lock but do not prompt separately for each send.
+7. **Life Simulation**: Clearly labelled illustrative scenarios for planning; scores are examples, not personal predictions.
+8. **Sovereign Avatar**: Real-time cybernetic canvas state visualizer displaying cognitive, communicative, and security posture.
+9. **Floating Avatar & Ambient Listening**: A small draggable chat-head avatar (foreground service with `microphone` type + `SYSTEM_ALERT_WINDOW`) that stays on screen over the launcher after Home. It listens on-device with an adaptive VAD, builds a 26-dimensional voice-print (log-mel + F0 + centroid) from three enrollment samples, and recognises the owner's voice offline — tap opens SAYVIS, drag moves, long-press stops. Nothing is recorded, stored as audio, or uploaded.
 
 ---
 
@@ -34,11 +60,11 @@ Tools or Settings, where there is room to label it properly.
 |---|---|
 | **Home** | Live status, active mission, pending AWARE proposals, quick ask |
 | **Assistant** | Conversation with the AI orchestrator |
-| **Tools** | Work & Planning · Cognition & Context · Finance & Trading · System & Development |
-| **Settings** | Language & Appearance · AI & API · Trading Gateway · Automation · Security · Data · About |
+| **Tools** | Work & Planning · Cognition & Context · System & Development |
+| **Settings** | Language & Appearance · AI & API · Automation · Security · Data · About |
 
-Secondary screens (Missions, Cognitive Profile, Smart Suggestions, Trading, Decision
-Simulator, Security, Gateway, Scripts) report the primary tab they belong to, so the bar
+Secondary screens (Missions, Cognitive Profile, Smart Suggestions, Life Simulation,
+Security, Scripts) report the primary tab they belong to, so the bar
 stays highlighted and a back affordance appears in the top bar.
 
 ---
@@ -52,15 +78,14 @@ stays highlighted and a back affordance appears in the top bar.
 - **AI & API** — provider selection, API key entry, model id, custom base URL, persona,
   temperature, max tokens, timeout, forced offline mode, and a live connection test that
   reports latency and the real error.
-- **Trading Gateway** — bridge type, terminal version, account type, broker, server,
-  login, password, token, execution mode, daily loss cap, max lot, auto-flatten.
 - **Automation** — enable/disable automatic script execution, jump to the editor.
 - **Security** — emergency lock, high-risk confirmation, on-device audit retention.
-- **Data** — translation cache inspection and clearing, full settings reset.
+- **Data** — translation cache inspection and clearing, settings reset (separated-project data is retained).
 
-Secrets never touch the settings JSON: they are encrypted with an AES-256/GCM key inside
-the Android Keystore (`settings/SecureVault.kt`). When secure hardware is unavailable the
-UI says so instead of pretending to be safe.
+SAYVIS-managed secrets are normally stored separately from settings JSON via
+`settings/SecureVault.kt`, which attempts AES-GCM with Android Keystore. Its fallback
+is reversible obfuscation, not encryption; old stored values may also be cleartext.
+The status flag does not independently verify hardware-backed protection.
 
 ---
 
@@ -99,7 +124,7 @@ conduits, hexagonal plasma core):
 - **Language**: Kotlin 2.0+
 - **UI Framework**: Jetpack Compose with Material Design 3
 - **Local Persistence**: Room Database (SQLite with Flow reactivity) + JSON stores for settings and scripts
-- **Networking**: OkHttp (AI providers, MetaApi / self-hosted trading bridge, script webhooks)
+- **Networking**: OkHttp (AI providers and script webhooks)
 - **Concurrency**: Kotlin Coroutines & Reactive StateFlow
 - **Cryptography**: SHA-256 tamper-evident audit chaining; AES-256/GCM via Android Keystore
 - **Localization**: Native bidirectional support (Persian RTL / English LTR)

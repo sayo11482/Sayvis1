@@ -25,13 +25,9 @@
     <string name="settings_title">تنظیمات نرم‌افزار</string>
     <string name="settings_language">زبان برنامه</string>
     <string name="settings_ai_api">هوش مصنوعی و API</string>
-    <string name="settings_trading_gateway">درگاه ترمینال ترید</string>
     <string name="settings_automation">خودکارسازی و کدنویسی</string>
     <string name="settings_security">امنیت و حریم خصوصی</string>
 
-    <string name="gateway_connect">اتصال</string>
-    <string name="gateway_disconnect">قطع اتصال</string>
-    <string name="gateway_test">آزمون درگاه</string>
 
     <string name="emergency_lock_on">قفل اضطراری فعال</string>
     <string name="emergency_lock_off">امنیت عادی</string>

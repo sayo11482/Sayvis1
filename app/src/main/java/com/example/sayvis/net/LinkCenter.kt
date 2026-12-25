@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * One owner-visible switch + one source of truth for the whole app:
  *
  *  1) GATE   — always OPEN (SAYVIS has no offline mode; Sovereign Core is always online)
- *              outgoing request built on [SayvisNet.shared] (AI, market,
- *              web search, GitHub, Google, gateway…) is rejected inside the
+ *              outgoing request built on [SayvisNet.shared] (AI,
+ *              web search, GitHub, Google…) is rejected inside the
  *              client itself, BEFORE any socket opens. This is a real,
  *              app-wide cut — not a UI flag. (An OS-wide cut would need a
  *              VPN service with user consent; the honest boundary.)
@@ -116,7 +116,6 @@ object LinkCenter {
         AI_LINKED("04", "هوش مصنوعی متصل شد (به حافظه سپرده شد)", "AI linked (remembered)"),
         AI_FALLBACK("05", "تعویض مدل هوش مصنوعی", "AI model switched"),
         NET_NO_GOOGLE("06", "اینترنت هست؛ گوگل مسدود", "Internet ok; Google blocked"),
-        MARKET_LIVE("07", "مارکت لایو به‌روز شد", "Live market refreshed"),
         AGENT_WORKING("08", "ایجنت در حال کار", "Agent working"),
         DOSSIER_SYNC("09", "پروندهٔ شناختی به‌روز شد", "Cognitive file updated"),
         GITHUB_SCAN("10", "اسکن گیت‌هاب", "GitHub scan");

@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 /**
  * Limited rule/template responder used when a language-model provider is not
  * selected or reachable. It is not a local LLM and does not verify tools,
- * market information, account security, or completed actions.
+ * account security, or completed actions.
  */
 class LocalCognitiveProvider : AIProvider {
 
@@ -39,9 +39,9 @@ class LocalCognitiveProvider : AIProvider {
         // This provider is a small rule/template fallback, not a local LLM.
         // Label every answer rather than implying a live model or verified facts.
         val notice = if (languageFa) {
-            "⚠ پاسخ محلیِ محدود و مبتنی بر الگو است، نه پاسخ مدل زبانی؛ وضعیت امنیت، بازار یا اجرای عملیات را تأیید نمی‌کند.\n\n"
+            "⚠ پاسخ محلیِ محدود و مبتنی بر الگو است، نه پاسخ مدل زبانی؛ وضعیت امنیت یا اجرای عملیات را تأیید نمی‌کند.\n\n"
         } else {
-            "⚠ Limited local template response, not a language model; it does not verify security, market data, or completed actions.\n\n"
+            "⚠ Limited local template response, not a language model; it does not verify security or completed actions.\n\n"
         }
         return AIResponse(
             text = notice + text,
@@ -67,12 +67,12 @@ class LocalCognitiveProvider : AIProvider {
                 "می‌توانم راهنمایی محدود و از پیش تعریف‌شده ارائه کنم؛ برای پاسخ مدل زبانی، یک سرویس در دسترس را تنظیم کنید."
         }
         if (containsAny(lower, "ممنون", "تشکر", "مرسی", "سپاس")) {
-            return "خواهش می‌کنم! همیشه در کنارت هستم. اگر کارِ دیگری دارید — مثلاً ساختِ مأموریت، بررسیِ بازار، یا ترجمه — فقط بگویید."
+            return "خواهش می‌کنم! همیشه در کنارت هستم. اگر کارِ دیگری دارید — مثلاً ساختِ مأموریت یا ترجمه — فقط بگویید."
         }
         // 2) Persona
         if (containsAny(lower, "کیستی", "کی هستی", "چی هستی", "سایویس چیست", "هوش مصنوعی")) {
             return "من پاسخ‌گوی محلی سایویس هستم و از الگوهای از پیش تعریف‌شده استفاده می‌کنم. " +
-                "وضعیت واقعی مأموریت‌ها، امنیت و درگاه معاملات را باید در بخش مربوط بررسی کنید؛ برای پاسخ مدل زبانی یک سرویس در دسترس لازم است."
+                "وضعیت واقعی مأموریت‌ها و امنیت را باید در بخش مربوط بررسی کنید؛ برای پاسخ مدل زبانی یک سرویس در دسترس لازم است."
         }
         // 3) Core domains — high-value branches
         if (containsAny(lower, "مأموریت", "ماموریت", "وظیفه", "هدف", "کار")) {
@@ -87,18 +87,13 @@ class LocalCognitiveProvider : AIProvider {
             return "این پاسخ محلی دستگاه‌های جفت‌شده یا گزارش ممیزی را بررسی نکرده است. برای مشاهدهٔ وضعیت واقعی، بخش امنیت و دستگاه‌ها را باز کنید. " +
                 "قفل اضطراری در تنظیمات امنیت در دسترس است؛ وضعیت و محدودیت‌های هر اقدام را جداگانه بررسی کنید."
         }
-        if (containsAny(lower, "ترید", "معامله", "بازار", "متاتریدر", "بروکر", "طلا", "دلار", "ارز", "سهام", "بیت", "کریپتو", "فارکس")) {
-            onAction("باز کردن درگاه ترمینال ترید")
-            return "این پاسخ محلی اتصال بروکر، تازگی قیمت، تحلیل LIT یا آمادگی معاملهٔ واقعی را بررسی نکرده است.\n" +
-                "برای بررسی اتصال و وضعیت واقعی، درگاه معاملاتی و منبع داده را مشاهده کنید؛ شبیه‌سازی معادل سفارش واقعی نیست."
-        }
         if (containsAny(lower, "اسکریپت", "کد", "خودکارسازی", "ربات", "برنامه نویسی", "python", "kotlin")) {
             onAction("باز کردن ویرایشگر اسکریپت")
             return "امکانات اسکریپت را در بخش ابزارها بررسی کنید؛ این پاسخ محلی اسکریپتی تولید یا اجرا نکرده است."
         }
         if (containsAny(lower, "تنظیمات", "کلید", "api", "زبان", "فارسی", "انگلیسی")) {
             onAction("باز کردن تنظیمات نرم‌افزار")
-            return "گزینه‌های زبان، سرویس هوش، درگاه ترید و امنیت در تنظیمات قرار دارند. " +
+            return "گزینه‌های زبان، سرویس هوش و امنیت در تنظیمات قرار دارند. " +
                 "وضعیت ذخیره‌سازی کلید را روی دستگاه بررسی کنید؛ در صورت در دسترس نبودن Keystore، حالت جایگزین رمزنگاری واقعی نیست."
         }
         if (containsAny(lower, "ترجمه", "translate", "انگلیسی به فارسی")) {
@@ -138,7 +133,7 @@ class LocalCognitiveProvider : AIProvider {
         }
         if (containsAny(lower, "who are you", "what are you", "sayvis")) {
             return "I am the local SAYVIS responder, using prewritten rules and templates. " +
-                "Check missions, security and trading in their respective screens; a reachable provider is needed for language-model responses."
+                "Check missions and security in their respective screens; a reachable provider is needed for language-model responses."
         }
         if (containsAny(lower, "mission", "task", "goal")) {
             onAction("Inspect active missions & blockers")
@@ -150,18 +145,13 @@ class LocalCognitiveProvider : AIProvider {
             return "This local response has not checked paired devices or the audit log. Open Security and Devices to inspect their actual status. " +
                 "The emergency lock is available in security settings; verify the constraints of each action separately."
         }
-        if (containsAny(lower, "trade", "trading", "market", "broker", "metatrader", "gold", "crypto", "forex", "stock")) {
-            onAction("Open the trading terminal gateway")
-            return "This local response has not checked the broker connection, price freshness or live-trading readiness. " +
-                "Inspect the trading gateway and data source for their actual state; simulation is not a real broker order."
-        }
         if (containsAny(lower, "script", "code", "automation", "bot", "program")) {
             onAction("Open the script editor")
             return "Inspect the scripting tools in the application; this local response has not generated or executed a script."
         }
         if (containsAny(lower, "settings", "api", "key", "language")) {
             onAction("Open application settings")
-            return "Language, AI providers, trading and security options are in Settings. " +
+            return "Language, AI providers and security options are in Settings. " +
                 "Check the actual vault status on the device; if Keystore is unavailable, the fallback is obfuscation rather than encryption."
         }
         if (containsAny(lower, "how", "what", "why", "when", "where", "explain", "guide", "tutorial")) {

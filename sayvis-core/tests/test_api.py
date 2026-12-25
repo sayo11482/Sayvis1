@@ -174,4 +174,4 @@ def test_database_uses_restrictive_permissions_and_sql_parameters(client, settin
     if sys.platform != "win32":
         assert settings.database_path.stat().st_mode & 0o077 == 0
     with sqlite3.connect(settings.database_path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5

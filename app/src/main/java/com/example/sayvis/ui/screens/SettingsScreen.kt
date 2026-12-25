@@ -58,8 +58,6 @@ import com.example.sayvis.settings.AiVisualStyle
 import com.example.sayvis.settings.AppSettings
 import com.example.sayvis.settings.AppearanceMode
 import com.example.sayvis.settings.ProviderProbe
-import com.example.sayvis.trading.MtConnectionPhase
-import com.example.sayvis.trading.MtGatewayState
 import com.example.sayvis.ui.components.ButtonTone
 import com.example.sayvis.ui.components.SayvisButton
 import com.example.sayvis.ui.components.SayvisCard
@@ -72,7 +70,6 @@ import com.example.sayvis.ui.components.SayvisStatusPill
 import com.example.sayvis.ui.components.AiStyleCanvas
 import com.example.sayvis.ui.components.SayvisToggleRow
 import com.example.sayvis.ui.theme.SayvisCyan
-import com.example.sayvis.ui.components.pnlColor
 import com.example.sayvis.ui.theme.SayvisAmberWarning
 import com.example.sayvis.ui.theme.SayvisGold
 import com.example.sayvis.ui.theme.SayvisGreenSuccess
@@ -85,7 +82,7 @@ import kotlinx.coroutines.launch
  * The single place where every owner-editable control lives.
  *
  * Replaces the previous situation where settings were scattered across the top bar or
- * simply did not exist: language, AI/API credentials, the trading gateway, automation,
+ * simply did not exist: language, AI/API credentials, automation,
  * security and data are all reachable from here.
  */
 @Composable
@@ -94,7 +91,6 @@ fun SettingsScreen(
     onSettingsChange: (AppSettings) -> Unit,
     probe: ProviderProbe?,
     isProbing: Boolean,
-    gatewayState: MtGatewayState,
     scriptCount: Int,
     vaultHardwareBacked: Boolean,
     translationCacheSize: Int,
@@ -104,7 +100,6 @@ fun SettingsScreen(
     onGoogleSignOut: () -> Unit,
     onSetGoogleRequireSignIn: (Boolean) -> Unit,
     onOpenConnect: () -> Unit,
-    onOpenGateway: () -> Unit,
     onOpenScripts: () -> Unit,
     onClearTranslationCache: () -> Unit,
     onResetAll: () -> Unit,
@@ -645,19 +640,18 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Default.Shield,
                     contentDescription = null,
-                    tint = if (vaultHardwareBacked) SayvisGreenSuccess else SayvisAmberWarning,
+                    tint = SayvisAmberWarning,
                     modifier = Modifier.size(13.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (vaultHardwareBacked) s.vaultHardware else s.vaultSoftware,
                     fontSize = 10.5.sp,
-                    color = if (vaultHardwareBacked) SayvisGreenSuccess else SayvisAmberWarning
+                    color = SayvisAmberWarning
                 )
             }
         }
 
-        // ============================================================ TRADING
         // ======================================================= LINKED ACCOUNTS
         SayvisSectionHeader(title = s.sectionLinked, icon = Icons.Default.Link)
         SayvisCard {
@@ -746,59 +740,6 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-
-        SayvisSectionHeader(title = s.sectionTrading, icon = Icons.Default.SwapHoriz)
-
-        SayvisCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = s.gatewayTitle, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SayvisSilver)
-                    Text(
-                        text = gatewaySummary(gatewayState, settings, isPersian),
-                        fontSize = 10.5.sp,
-                        color = SayvisSilverMuted
-                    )
-                }
-                SayvisStatusPill(
-                    text = gatewayState.phaseLabel(isPersian),
-                    color = when (gatewayState.phase) {
-                        MtConnectionPhase.CONNECTED -> SayvisGreenSuccess
-                        MtConnectionPhase.SIMULATED -> SayvisCyan
-                        MtConnectionPhase.ERROR -> SayvisRedAlert
-                        else -> SayvisSilverMuted
-                    }
-                )
-            }
-
-            gatewayState.account?.let { account ->
-                SayvisDivider()
-                Text(
-                    text = "${s.balance}: ${PersianFormat.money(account.balance, account.currency, settings.localization.persianDigits)}",
-                    fontSize = 11.5.sp,
-                    color = SayvisSilverMuted
-                )
-                Text(
-                    text = "${if (isPersian) "سود/زیان باز" else "Floating P/L"}: " +
-                        PersianFormat.money(account.floatingPnl, account.currency, settings.localization.persianDigits),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pnlColor(account.floatingPnl)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            SayvisButton(
-                label = s.gatewayTitle,
-                onClick = onOpenGateway,
-                modifier = Modifier.fillMaxWidth().testTag("settings_open_gateway"),
-                tone = ButtonTone.GOLD,
-                icon = Icons.Default.SwapHoriz
-            )
-        }
 
         // ========================================================== AUTOMATION
         SayvisSectionHeader(title = s.sectionAutomation, icon = Icons.Default.Code)
@@ -1079,15 +1020,6 @@ private fun SecretField(
         )
     }
 }
-
-private fun gatewaySummary(state: MtGatewayState, settings: AppSettings, isPersian: Boolean): String {
-    val profile = state.profile
-    val terminal = profile.terminalVersion.label(isPersian)
-    val mode = profile.executionMode.label(isPersian)
-    val server = profile.serverAddress.ifBlank { if (isPersian) "سرور تنظیم‌نشده" else "no server set" }
-    return "$terminal · $server · $mode"
-}
-
 
 @Composable
 private fun PermissionStatusRow(

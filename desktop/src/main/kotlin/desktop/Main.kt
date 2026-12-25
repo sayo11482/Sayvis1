@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
  *  3. provider keys / configs can arrive as QR content too (paste field).
  *
  * The assistant talks to Gemini with the same fall-forward model chain as the
- * phone, and the live forex strip uses the same public sources.
+ * phone.
  */
 fun main() = application {
     Window(
@@ -97,20 +97,14 @@ private fun SayvisDesktopApp() {
     val chat = remember { mutableStateListOf(ChatLine("SAYVIS", "سلام! من سایو هستم — دستیار سایویس روی ویندوز. بپرسید.")) }
     var chatInput by remember { mutableStateOf("") }
 
-    var marketRows by remember { mutableStateOf(listOf<QuoteRow>()) }
-    var marketBusy by remember { mutableStateOf(false) }
-
     fun persist(next: DesktopConfig) {
         config = next
         ConfigStore.save(next)
     }
 
-    // -------- startup effects: probe + market
+    // -------- startup connectivity probe
     LaunchedEffect(Unit) {
         verdict = Probe.verdict()
-        marketBusy = true
-        marketRows = MarketClient.fetch()
-        marketBusy = false
     }
 
     // -------- the LAN pairing listener (port 8765)
@@ -403,45 +397,6 @@ private fun SayvisDesktopApp() {
                         )
                         chatBusy = false
                     }
-                }
-            }
-        }
-
-        // ------------------------------------------------------- live market
-        SectionCard(title = "مارکت لایو — فارکس و فلزات") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (marketBusy) "در حال دریافت…" else "نمادهای زندهٔ واقعی",
-                    fontSize = 11.sp,
-                    color = ArenaTheme.SilverMuted,
-                    modifier = Modifier.weight(1f)
-                )
-                GoldButton(label = "بروزرسانی", enabled = !marketBusy) {
-                    marketBusy = true
-                    scope.launch {
-                        marketRows = MarketClient.fetch()
-                        marketBusy = false
-                    }
-                }
-            }
-            if (marketRows.isEmpty() && !marketBusy) {
-                Text(text = "هنوز داده‌ای نیست؛ بروزرسانی را بزنید.", fontSize = 10.5.sp, color = ArenaTheme.SilverMuted)
-            }
-            marketRows.forEach { row ->
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = row.label, fontSize = 11.5.sp, color = ArenaTheme.Silver, modifier = Modifier.weight(1f))
-                    Text(text = row.price, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = ArenaTheme.TextLight)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = row.change?.let { (if (it >= 0) "+" else "") + "%.2f%%".format(it) } ?: "—",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = when {
-                            row.change == null -> ArenaTheme.SilverMuted
-                            row.change >= 0 -> ArenaTheme.Green
-                            else -> ArenaTheme.Red
-                        }
-                    )
                 }
             }
         }

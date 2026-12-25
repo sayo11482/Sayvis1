@@ -365,13 +365,11 @@ object AssistantCommandEngine {
             Pair(listOf("چت", "گفتگو", "دستیار", "chat", "assistant"), "ASSISTANT"),
             Pair(listOf("ابزار", "tools"), "TOOLS"),
             Pair(listOf("خانه", "home"), "HOME"),
-            Pair(listOf("درگاه", "gateway", "متاتریدر", "metatrader"), "GATEWAY"),
             Pair(listOf("اسکریپت", "خودکارسازی", "script", "automation"), "SCRIPTS"),
             Pair(listOf("امنیت", "دستگاه", "security"), "SECURITY"),
             Pair(listOf("پرونده شناختی", "uic"), "UIC"),
             Pair(listOf("اواتار", "آواتار", "شنیدار", "میکروفون", "avatar", "listening", "microphone"), "AVATAR"),
             Pair(listOf("شبیه سازی", "شبیهسازی", "simulation", "simulator"), "SIMULATION"),
-            Pair(listOf("معاملات", "بازار", "ترید", "trading", "market"), "TRADING"),
             Pair(listOf("پیشنهاد", "ادراک", "aware"), "AWARE")
         )
         // The earliest (then longest) keyword wins, so "open the avatar settings"

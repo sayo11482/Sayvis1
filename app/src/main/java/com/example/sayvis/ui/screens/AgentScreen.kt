@@ -51,7 +51,7 @@ import androidx.compose.foundation.background
 import com.example.sayvis.ui.theme.SayvisSurfaceVariant
 
 /**
- * The SAYVIS agent hub: five specialists behind one calm console. The owner
+ * The SAYVIS agent hub: four specialists behind one calm console. The owner
  * picks a mission type, states the goal, and the pipeline runs itself — best
  * free brain auto-selected, live web grounding, cited deliverable. The self-
  * evolution card scans GitHub for similar agents and keeps an adoption
@@ -107,7 +107,6 @@ fun AgentScreen(
         ) {
             val kinds = listOf(
                 SpecialistAgent.Kind.RESEARCH to s.agentKindResearch,
-                SpecialistAgent.Kind.TRADE to s.agentKindTrade,
                 SpecialistAgent.Kind.CONTENT to s.agentKindContent
             )
             kinds.forEachIndexed { index, (candidate, label) ->
@@ -134,7 +133,7 @@ fun AgentScreen(
                     label = label,
                     selected = kind == candidate,
                     onClick = { kind = candidate },
-                    tag = "agent_kind_${index + 3}",
+                    tag = "agent_kind_${index + 2}",
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -389,7 +388,6 @@ private fun KindChip(
 
 private fun goalHint(kind: SpecialistAgent.Kind, s: com.example.sayvis.i18n.SayvisStrings): String = when (kind) {
     SpecialistAgent.Kind.RESEARCH -> s.agentEmpty
-    SpecialistAgent.Kind.TRADE -> s.agentGoalTrade
     SpecialistAgent.Kind.CONTENT -> s.agentGoalContent
     SpecialistAgent.Kind.WEBDESIGN -> s.agentGoalWeb
     SpecialistAgent.Kind.APPDEV -> s.agentGoalApp

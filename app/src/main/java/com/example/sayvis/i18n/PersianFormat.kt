@@ -106,12 +106,11 @@ object PersianFormat {
             "GBP" -> "پوند"
             "IRR" -> "ریال"
             "TMN", "IRT" -> "تومان"
-            "XAU" -> "دلار (طلا)"
             else -> currency.uppercase(Locale.ROOT)
         }
     }
 
-    /** Price rendering that keeps the precision a trader needs. */
+    /** Price rendering with appropriate precision. */
     fun price(value: Double, currency: String = "USD", persianDigits: Boolean = true): String {
         val decimals = if (value >= 1000) 2 else if (value >= 1) 3 else 5
         val body = number(value, decimals, persianDigits)

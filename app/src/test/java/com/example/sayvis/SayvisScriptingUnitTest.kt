@@ -4,6 +4,7 @@ import com.example.sayvis.scripts.ScriptContext
 import com.example.sayvis.scripts.ScriptEffect
 import com.example.sayvis.scripts.ScriptEngine
 import com.example.sayvis.scripts.ScriptTrigger
+import com.example.sayvis.scripts.ScriptValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,23 +23,17 @@ class SayvisScriptingUnitTest {
     private fun context(
         battery: Int = 85,
         hour: Int = 9,
-        profit: Double = 20.0,
         online: Boolean = true,
         locked: Boolean = false,
         blockedTasks: Int = 0,
-        load: String = "OPTIMAL",
-        gold: Double = 2580.0
+        load: String = "OPTIMAL"
     ) = ScriptContext(
         batteryPercent = battery,
         networkOnline = online,
         emergencyLockActive = locked,
         blockedTasks = blockedTasks,
         cognitiveLoad = load,
-        hourOfDay = hour,
-        quotes = mapOf("XAUUSD" to gold),
-        accountBalance = 10000.0,
-        accountEquity = 10000.0 + profit,
-        dailyPnl = profit
+        hourOfDay = hour
     )
 
     // ------------------------------------------------------------------ grammar
@@ -54,9 +49,8 @@ class SayvisScriptingUnitTest {
             WHEN battery < 1 THEN block "stop"
             WHEN battery < 1 THEN webhook "https://example.com/hook" "{\"a\":1}"
             WHEN battery < 1 THEN set ${'$'}x = 2
-            WHEN battery < 1 THEN set_mode PAPER
             ON MANUAL THEN log "manual run"
-            ON MARKET THEN log "market run"
+            ON SCHEDULE THEN log "scheduled run"
         """.trimIndent()
 
         val result = engine.validate(source)
@@ -87,9 +81,12 @@ class SayvisScriptingUnitTest {
     }
 
     @Test
-    fun validate_rejectsUnknownSetModeValue() {
-        assertFalse(engine.validate("WHEN battery < 20 THEN set_mode EVERYTHING").valid)
-        assertTrue(engine.validate("WHEN battery < 20 THEN set_mode DEMO").valid)
+    fun validate_rejectsRetiredTradingActionsBeforeAnyEffect() {
+        val oldScript = "ON MANUAL THEN notify \"must not run\"\nON MANUAL THEN set_mode LIVE"
+        assertFalse(engine.validate(oldScript).valid)
+        val result = engine.run(oldScript, context())
+        assertFalse(result.success)
+        assertTrue(result.effects.isEmpty())
     }
 
     // ------------------------------------------------------------- expressions
@@ -105,11 +102,11 @@ class SayvisScriptingUnitTest {
     @Test
     fun unaryMinus_doesNotSwallowBinarySubtraction() {
         // Regression: `0 - $cap` must be subtraction, not two unary minuses.
-        val ctx = context(profit = -60.0)
+        val ctx = context(battery = 40)
         assertNull("SET is a statement, not an expression", engine.evaluate("SET cap = 50", ctx))
 
         val runResult = engine.run(
-            "SET ${'$'}cap = 50\nWHEN account.profit < 0 - ${'$'}cap THEN block \"cap hit\"",
+            "SET ${'$'}cap = 50\nWHEN battery - 100 < 0 - ${'$'}cap THEN block \"cap hit\"",
             ctx,
             "MANUAL"
         )
@@ -123,9 +120,9 @@ class SayvisScriptingUnitTest {
 
     @Test
     fun unaryMinus_negatesALoneValue() {
-        val ctx = context(profit = -60.0)
+        val ctx = context(battery = 40)
         val result = engine.run(
-            "SET ${'$'}cap = 50\nWHEN account.profit < -${'$'}cap THEN block \"cap hit\"",
+            "SET ${'$'}cap = 50\nWHEN battery - 100 < -${'$'}cap THEN block \"cap hit\"",
             ctx,
             "MANUAL"
         )
@@ -168,9 +165,83 @@ class SayvisScriptingUnitTest {
 
     @Test
     fun onTrigger_onlyFiresForTheMatchingEvent() {
-        val source = "ON MARKET THEN log \"market only\""
+        val source = "ON SCHEDULE THEN log \"scheduled only\""
         assertTrue(engine.run(source, context(), "MANUAL").effects.isEmpty())
-        assertEquals(1, engine.run(source, context(), ScriptTrigger.MARKET.name).effects.size)
+        assertEquals(1, engine.run(source, context(), ScriptTrigger.SCHEDULE.name).effects.size)
+    }
+
+    @Test
+    fun legacyTriggerAndMarketVariablesAreInert() {
+        assertTrue(ScriptTrigger.entries.contains(ScriptTrigger.MARKET)) // decode stored scripts
+        assertFalse(ScriptTrigger.available.contains(ScriptTrigger.MARKET))
+        assertFalse(engine.validate("ON MARKET THEN notify \"old\"").valid)
+        val run = engine.run("WHEN battery < 20 THEN notify \"never\"", context(battery = 2), "MARKET")
+        assertFalse(run.success)
+        assertTrue(run.effects.isEmpty())
+        assertEquals(ScriptValue.Nothing, context().resolve("account.profit"))
+        assertEquals(ScriptValue.Nothing, context().resolve("quote.XAUUSD.bid"))
+        assertTrue(engine.run("WHEN account.profit < 5 THEN block \"never\"", context()).effects.isEmpty())
+        assertTrue(ScriptEngine.starterScripts().none { it.trigger == ScriptTrigger.MARKET })
+    }
+
+    @Test
+    fun retiredReferencesRejectTheWholeScriptBeforeAnyEffects() {
+        val references = listOf(
+            "WHEN account.profit != 0 THEN log \"old\"",
+            "WHEN (quote.XAUUSD.bid + 2) >= 0 THEN log \"old\"",
+            "WHEN \"prefix\" + Account.equity != \"prefix\" THEN log \"old\"",
+            "SET ${'$'}value = account.balance",
+            "ON MANUAL THEN set ${'$'}value = quote.EURUSD.ask",
+            "ON SCHEDULE THEN notify \"old balance: {account.balance}\"",
+            "ON MANUAL THEN webhook \"https://example.com/{quote.XAUUSD.bid}\" \"{}\"",
+            "SET ${'$'}account.balance = 3"
+        )
+        for (legacyLine in references) {
+            // Both earlier and later otherwise-valid actions must be discarded.
+            val source = "ON MANUAL THEN notify \"before\"\n$legacyLine\nWHEN battery < 20 THEN notify \"after\""
+            val validation = engine.validate(source)
+            assertFalse("unexpectedly accepted: $legacyLine", validation.valid)
+            assertEquals(2, validation.errorLine)
+            val run = engine.run(source, context(battery = 2))
+            assertFalse("unexpected success: $legacyLine", run.success)
+            assertTrue("partial effects: $legacyLine", run.effects.isEmpty())
+            assertEquals(2, run.errorLine)
+        }
+        val spoofed = context().copy(variables = mapOf("account.profit" to ScriptValue.Num(123.0)))
+        assertEquals(ScriptValue.Nothing, spoofed.resolve("account.profit"))
+    }
+
+    @Test
+    fun unrelatedLiteralTextAndVariablesDoNotTriggerTheLegacyGuard() {
+        val source = """
+            # A comment about account.balance is not an expression
+            SET ${'$'}accountant = 2
+            WHEN ${'$'}accountant == 2 THEN notify "literal account.balance and quote.EURUSD.bid"
+            ON MANUAL THEN log "https://example.com/quote.EURUSD.bid"
+        """.trimIndent()
+        assertTrue(engine.validate(source).valid)
+        val run = engine.run(source, context())
+        assertTrue(run.success)
+        assertEquals(1, run.effects.filterIsInstance<ScriptEffect.Notify>().size)
+        assertEquals(1, run.effects.filterIsInstance<ScriptEffect.Log>().size)
+    }
+
+    @Test
+    fun unavailableValuesCannotMakeAnInequalityTrueThroughConcatenation() {
+        val source = "WHEN \"prefix\" + missing.value != \"anything\" THEN notify \"never\""
+        assertTrue(engine.run(source, context()).effects.isEmpty())
+    }
+
+    @Test
+    fun runtimeErrorsDiscardEarlierEffects() {
+        val source = "ON MANUAL THEN notify \"before\"\nSET ${'$'}x = 1 / 0"
+        val run = engine.run(source, context())
+        assertFalse(run.success)
+        assertTrue(run.effects.isEmpty())
+        assertEquals(2, run.errorLine)
+        val actionFailure = engine.run("ON MANUAL THEN notify \"before\"\nON MANUAL THEN set ${'$'}x = 1 / 0", context())
+        assertFalse(actionFailure.success)
+        assertTrue(actionFailure.effects.isEmpty())
     }
 
     @Test
@@ -178,7 +249,7 @@ class SayvisScriptingUnitTest {
         ScriptEngine.starterScripts().forEach { script ->
             assertTrue("${script.name} failed to validate: ${script.id}", engine.validate(script.source).valid)
             // Run against a stressed context so at least one rule should fire.
-            val stressed = context(battery = 8, hour = 23, profit = -80.0, online = false, locked = true, gold = 2700.0)
+            val stressed = context(battery = 8, hour = 23, online = false, locked = true)
             val result = engine.run(script.source, stressed, script.trigger.name)
             assertTrue("${script.name} errored: ${result.errorEn}", result.success)
         }
@@ -215,7 +286,7 @@ class SayvisScriptingUnitTest {
         assertTrue(en.contains("WHEN"))
         assertFalse(fa == en)
         // The documented trigger names must match what the parser accepts.
-        listOf("MANUAL", "CONTEXT_CHANGE", "SCHEDULE", "MARKET").forEach {
+        listOf("MANUAL", "CONTEXT_CHANGE", "SCHEDULE").forEach {
             assertTrue("FA reference is missing $it", fa.contains(it))
             assertTrue("EN reference is missing $it", en.contains(it))
         }

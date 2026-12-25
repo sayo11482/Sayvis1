@@ -8,7 +8,6 @@ import com.example.sayvis.settings.AiSettings
  * live web grounding + the best available brain + a specialist prompt — but
  * with a distinct professional contract, exactly what a real agent needs:
  *
- *  TRADE     market/structure analysis with sources (education, not signals)
  *  CONTENT   Instagram content system: hooks, captions, hashtags, calendar
  *  WEBDESIGN minimal high-craft site design + starter HTML/CSS
  *  APPDEV    app spec + Kotlin module scaffold + build plan
@@ -20,7 +19,6 @@ object SpecialistAgent {
 
     enum class Kind(val labelFa: String, val labelEn: String, val icon: String) {
         RESEARCH("پژوهش", "Research", "research"),
-        TRADE("ایجنت ترید", "Trade agent", "trade"),
         CONTENT("محتوا و اینستاگرام", "Content & Instagram", "content"),
         WEBDESIGN("طراحی سایت", "Web design", "web"),
         APPDEV("اپلیکیشن‌سازی", "App builder", "app");
@@ -67,15 +65,6 @@ object SpecialistAgent {
         val extra = if (ownerContext.isBlank()) "" else "\n$ownerContext\n"
         return when (kind) {
             Kind.RESEARCH -> if (languageFa) goal else goal
-            Kind.TRADE -> if (languageFa) {
-                "ایجنت ترید سایویس هستی. وظیفه: «$goal».$extra" +
-                    "با داده‌های زندهٔ منابع، تحلیل حرفه‌ای بده: روند بازار، سطوح کلیدی حمایت/مقاومت، سناریوهای احتمالی با احتمال، مدیریت ریسک (حجم، حد ضرر)، و جمع‌بندی. " +
-                    "همیشه ذکر کن این تحلیل آموزشی است نه سیگنال قطعی. ساختار: خلاصهٔ یک‌خطی → جدول سطوح → سناریوها → ریسک → چک‌لیست."
-            } else {
-                "You are SAYVIS's trade agent. Task: \"$goal\".$extra " +
-                    "Using the live sources, deliver professional analysis: trend, key support/resistance levels, probable scenarios with likelihoods, risk management (sizing, stop), and a conclusion. " +
-                    "Always state this is educational analysis, not financial advice. Structure: one-line summary → levels → scenarios → risk → checklist."
-            }
             Kind.CONTENT -> if (languageFa) {
                 "ایجنت محتوا و اینستاگرام سایویس هستی. وظیفه: «$goal».$extra" +
                     "خروجی: ۱) سه هوک نترکننده برای سه پست ۲) کپشن فارسی هرکدام با CTA ۳) ۱۲ هشتگ هدفمند ترکیبی (پرتکرار + نیچ) ۴) تقویم محتوایی ۷ روزه با بهترین ساعت پست ۵) پرامپت تصویر برای هر پست. لحن: حرفه‌ای، انسانی، بدون کلیشه."

@@ -18,16 +18,6 @@ import com.example.sayvis.ai.AgentService
 import com.example.sayvis.ai.GoogleAuthManager
 import com.example.sayvis.ai.ConnectivityProbe
 import com.example.sayvis.ai.EvolutionService
-import com.example.sayvis.trading.LitStrategyEngine
-import com.example.sayvis.trading.MarketDataService
-import android.graphics.Bitmap
-import com.example.sayvis.trading.ChartImageGenerator
-import com.example.sayvis.trading.LitBacktestEngine
-import com.example.sayvis.settings.MtAccountType
-import com.example.sayvis.trading.MtOrderRequest
-import com.example.sayvis.trading.MtOrderSide
-import com.example.sayvis.trading.VitaverseSpreadProvider
-import com.example.sayvis.voice.ChartBeep
 import com.example.sayvis.ai.SpecialistAgent
 import com.example.sayvis.ai.GoogleServicesService
 import com.example.sayvis.ai.WebSearchService
@@ -46,8 +36,6 @@ import com.example.sayvis.model.Device
 import com.example.sayvis.model.FocusActivity
 import com.example.sayvis.model.LifeDomain
 import com.example.sayvis.model.LifeScenario
-import com.example.sayvis.model.LitAnalysisSignal
-import com.example.sayvis.model.LitSignalType
 import com.example.sayvis.model.MemoryItem
 import com.example.sayvis.model.MemoryType
 import com.example.sayvis.model.Mission
@@ -71,7 +59,6 @@ import com.example.sayvis.scripts.ScriptTrigger
 import com.example.sayvis.settings.AiProviderKind
 import com.example.sayvis.settings.AppLanguage
 import com.example.sayvis.settings.AppSettings
-import com.example.sayvis.settings.MtGatewayProfile
 import com.example.sayvis.settings.ProviderProbe
 import com.example.sayvis.settings.SettingsStore
 import com.example.sayvis.settings.SecretKey
@@ -80,12 +67,6 @@ import com.example.sayvis.identity.DevicePairing
 import com.example.sayvis.identity.OwnerAccount
 import com.example.sayvis.identity.OwnerAccountStore
 import com.example.sayvis.model.DeviceType
-import com.example.sayvis.settings.TradingExecutionMode
-import com.example.sayvis.trading.MetaTraderGateway
-import com.example.sayvis.trading.MtConnectionPhase
-import com.example.sayvis.trading.MtGatewayState
-import com.example.sayvis.trading.MtOrderResult
-import com.example.sayvis.trading.OrderGateReason
 import com.example.sayvis.ui.components.TranslationBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,13 +117,10 @@ enum class SayvisScreen(val titleEn: String, val titleFa: String) {
     MISSIONS("Missions", "مأموریت‌ها"),
     AGENT("Research agent", "ایجنت پژوهش"),
     MIRROR("Digital mirror", "آینهٔ دیجیتال"),
-    MARKETS("Live markets", "بازارهای لحظه‌ای"),
     UIC("Cognitive Profile", "پروندهٔ شناختی"),
     AWARE("Smart Suggestions", "پیشنهادهای هوشمند"),
-    TRADING("Trading & Markets", "معاملات و بازار"),
     SIMULATION("Decision Simulator", "شبیه‌سازی تصمیم"),
     SECURITY("Security & Devices", "امنیت و دستگاه‌ها"),
-    GATEWAY("Trading Gateway", "درگاه معاملاتی"),
     SCRIPTS("Scripts & Automation", "اسکریپت و خودکارسازی"),
     AVATAR("Floating Avatar & Listening", "آواتار شناور و شنیدار"),
     ROBOT("SAYVIS Robot", "ربات سایویس"),
@@ -159,7 +137,7 @@ enum class SayvisScreen(val titleEn: String, val titleFa: String) {
     /** Which bottom-bar item stays highlighted while this screen is open. */
     fun primaryTab(): SayvisScreen = when (this) {
         HOME, ASSISTANT, TOOLS, SETTINGS -> this
-        GATEWAY, SCRIPTS -> TOOLS
+        SCRIPTS -> TOOLS
         CONNECT -> SETTINGS
         else -> TOOLS
     }
@@ -209,13 +187,11 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     private val scriptStore = ScriptStore.get(application).apply { ensureStarters() }
     private val scriptEngine = ScriptEngine()
     private val translationService = TranslationService(application)
-    private val gateway = MetaTraderGateway()
     private val aiOrchestrator = AIOrchestrator()
     private val webSearch = WebSearchService()
     private val agentService = AgentService()
     private val connectivityProbe = ConnectivityProbe()
     private val evolutionService = EvolutionService()
-    private val marketData = MarketDataService()
     private val googleServices = GoogleServicesService()
     private val githubIntegrator = GithubIntegrator()
     private val integrationStore = IntegrationStore.get(application)
@@ -293,9 +269,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     /** 5-second liveness heartbeat — screens collect this to stay current. */
     val liveTick: StateFlow<Long> = LinkCenter.liveTick
 
-    private val _marketLastRefreshAt = MutableStateFlow(0L)
-    val marketLastRefreshAt: StateFlow<Long> = _marketLastRefreshAt.asStateFlow()
-
     private val _aiLinkedFromMemory = MutableStateFlow(settingsStore.current().ai.aiLinkedOnce)
     val aiLinkedFromMemory: StateFlow<Boolean> = _aiLinkedFromMemory.asStateFlow()
 
@@ -319,9 +292,8 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Liveness engine (زنده بودن اپ): every 5s a heartbeat tick; every 6th tick
-     * (≈30s) the live market refreshes silently while online; every 9th (≈45s)
-     * the internet speed is re-measured. The app never goes stale on a screen.
+     * Liveness engine: every 5s a heartbeat tick; every 9th tick (≈45s)
+     * the internet speed is re-measured.
      */
     private fun startLivenessLoop() {
         viewModelScope.launch {
@@ -330,27 +302,10 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                 delay(5_000)
                 LinkCenter.tick()
                 beat += 1
-                val online = true
-                if (beat % 6 == 0 && !_marketBusy.value) {
-                    val screen = _currentScreen.value
-                    if (screen == SayvisScreen.HOME || screen == SayvisScreen.MARKETS || screen == SayvisScreen.TRADING) {
-                        silentMarketRefresh()
-                    }
-                }
                 if (beat % 9 == 0) {
                     runCatching { LinkCenter.measureSpeed() }
                 }
             }
-        }
-    }
-
-    /** Quiet market refresh for the liveness loop (no spinner, audit-free). */
-    private suspend fun silentMarketRefresh() {
-        val snapshot = runCatching { marketData.refreshAll() }.getOrNull()
-        if (snapshot != null) {
-            _marketSnapshot.value = snapshot
-            _marketLastRefreshAt.value = System.currentTimeMillis()
-            LinkCenter.push(LinkCenter.CODE.MARKET_LIVE)
         }
     }
 
@@ -389,7 +344,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
 
     fun resetAllSettings() {
         settingsStore.resetToDefaults()
-        _gatewayState.value = MtGatewayState()
         translationService.clearCache()
         audit(
             actor = "OWNER",
@@ -397,7 +351,7 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
             riskLevel = RiskLevel.HIGHER_RISK,
             auth = "OWNER_CONFIRMED",
             result = "SUCCESS",
-            digest = "All owner settings, API keys and the trading profile were cleared"
+            digest = "SAYVIS settings and API keys were cleared; separated-project data was preserved"
         )
         updateAvatarState()
     }
@@ -487,11 +441,11 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
             "سلام. من سایو هستم، دستیار شخصی سایویس.\n" +
                 "پروندهٔ شناختی شما بارگذاری شد، امنیت «اعتماد صفر» فعال است و ۳ دستگاه جفت شده‌اند.\n" +
                 "می‌توانید مستقیم دستور بدهید: «مأموریت بساز …»، «یادت باشه که …»، «حساب کن ۱۲×۳»، «وضعیت رو گزارش بده»، «باز کن تنظیمات» — را تحلیل و واقعاً اجرا می‌کنم. " +
-                "از تب «ابزارها» به مأموریت‌ها، معاملات و اسکریپت‌نویسی دسترسی دارید و همهٔ تنظیمات — از جمله کلید API و درگاه متاتریدر — در تب «تنظیمات» است."
+                "از تب «ابزارها» به مأموریت‌ها و اسکریپت‌نویسی دسترسی دارید و تنظیمات از جمله کلید API در تب «تنظیمات» است."
         } else {
             "Hello. I am SAYO, your SAYVIS personal assistant.\n" +
                 "Your cognitive profile is loaded, zero-trust security is active and 3 devices are paired.\n" +
-                "Use the Tools tab for missions, trading and scripting; every setting — including the API key and the MetaTrader gateway — lives in the Settings tab."
+                "Use the Tools tab for missions and scripting; settings including the API key live in the Settings tab."
         },
         providerUsed = ProviderType.LOCAL_COGNITIVE
     )
@@ -603,57 +557,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
         return brainNote + response.text + footer
     }
 
-    /**
-     * TRADING EVOLUTION: scans GitHub's top strategy bots, converts the
-     * discovered signals into real LIT engine tuning (ATR factor, RSI gates,
-     * RR ladder — floor 1:3 preserved) and applies it immediately to every
-     * subsequent analysis run.
-     */
-    fun applyTradingEvolution() {
-        if (_tuningBusy.value) return
-        _tuningBusy.value = true
-        viewModelScope.launch {
-            val current = settingsStore.current()
-            val persian = current.isPersian(SayvisStrings.deviceIsPersian())
-            val proposal = runCatching { evolutionService.scanTradingTuning(persian) }.getOrNull()
-            if (proposal == null || proposal.repos.isEmpty()) {
-                _tradeNote.value = if (persian)
-                    "اسکن گیت‌هاب سیگنال قابل اعتمادی نیافت؛ تیونینگ خانه (ATR×1.5، اهداف 3/4.5/6) باقی ماند."
-                else "The GitHub scan found no trustworthy signal; house tuning kept (ATR×1.5, 3/4.5/6)."
-                _tuningBusy.value = false
-                return@launch
-            }
-            val tuning = LitStrategyEngine.Tuning(
-                atrFactor = proposal.atrFactor,
-                rsiHigh = proposal.rsiHigh,
-                rsiLow = proposal.rsiLow,
-                targetMultiples = proposal.targetMultiples,
-                sourceRepos = proposal.repos
-            ).safe()
-            _tradeTuning.value = tuning
-            settingsStore.update { it.copy(tradeTuningJson = tuning.toJson()) }
-            _tradeNote.value = if (persian)
-                "🧬 ارتقا از گیت‌هاب اعمال شد: ATR×${tuning.atrFactor} | گیت‌های RSI ${tuning.rsiHigh}/${tuning.rsiLow} | اهداف " +
-                    tuning.targetMultiples.joinToString("/") { "%.1f".format(it) } +
-                    " — منابع: " + proposal.repos.take(3).joinToString(", ")
-            else
-                "🧬 GitHub evolution applied: ATR×${tuning.atrFactor} | RSI gates ${tuning.rsiHigh}/${tuning.rsiLow} | targets " +
-                    tuning.targetMultiples.joinToString("/") { "%.1f".format(it) } +
-                    " — from: " + proposal.repos.take(3).joinToString(", ")
-            audit(
-                actor = "SAYVIS_AGENT",
-                action = "trade.evolution_apply",
-                riskLevel = RiskLevel.MEDIUM_RISK,
-                auth = "OWNER_CONFIRMED",
-                result = "SUCCESS",
-                digest = "atr=${tuning.atrFactor} rsi=${tuning.rsiHigh}/${tuning.rsiLow} targets=${tuning.targetMultiples} repos=${proposal.repos.size}"
-            )
-            // Re-run the analysis immediately with the new tuning.
-            refreshMarkets()
-            _tuningBusy.value = false
-        }
-    }
-
     /** Self-evolution: scan GitHub for similar agents, distil an adoption backlog. */
     fun runEvolution() {
         if (_evolutionBusy.value) return
@@ -690,236 +593,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
             _evolutionBusy.value = false
-        }
-    }
-
-    // ---------------------------------------------------- live trading (LIT)
-
-    private val _marketBusy = MutableStateFlow(false)
-    val marketBusy: StateFlow<Boolean> = _marketBusy.asStateFlow()
-
-    private val _marketSnapshot = MutableStateFlow<MarketDataService.Snapshot?>(null)
-    val marketSnapshot: StateFlow<MarketDataService.Snapshot?> = _marketSnapshot.asStateFlow()
-
-    private val _marketAnalyses = MutableStateFlow<Map<MarketDataService.Symbol, LitStrategyEngine.Analysis>>(emptyMap())
-    val marketAnalyses: StateFlow<Map<MarketDataService.Symbol, LitStrategyEngine.Analysis>> = _marketAnalyses.asStateFlow()
-
-    private val _tradeNote = MutableStateFlow<String?>(null)
-    val tradeNote: StateFlow<String?> = _tradeNote.asStateFlow()
-
-    private val _tradeTuning = MutableStateFlow(
-        LitStrategyEngine.Tuning.fromJson(settingsStore.current().tradeTuningJson)
-            ?: LitStrategyEngine.Tuning()
-    )
-    val tradeTuning: StateFlow<LitStrategyEngine.Tuning> = _tradeTuning.asStateFlow()
-
-    private val _tuningBusy = MutableStateFlow(false)
-    val tuningBusy: StateFlow<Boolean> = _tuningBusy.asStateFlow()
-
-    val tradeAutomationEnabled: StateFlow<Boolean> = settings
-        .map { it.tradeAutomationEnabled }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    /** Pulls live quotes + runs the LIT engine on every series it can fetch. */
-    fun refreshMarkets() {
-        if (_marketBusy.value) return
-        _marketBusy.value = true
-        viewModelScope.launch {
-            val persian = settingsStore.current().isPersian(SayvisStrings.deviceIsPersian())
-            val snapshot = runCatching { marketData.refreshAll() }.getOrNull()
-            _marketSnapshot.value = snapshot
-            if (snapshot != null) {
-                _marketLastRefreshAt.value = System.currentTimeMillis()
-                LinkCenter.push(LinkCenter.CODE.MARKET_LIVE)
-            }
-            val analyses = HashMap<MarketDataService.Symbol, LitStrategyEngine.Analysis>()
-            snapshot?.series?.forEach { (symbol, closes) ->
-                runCatching { LitStrategyEngine.analyse(closes, _tradeTuning.value) }.getOrNull()?.let { analyses[symbol] = it }
-            }
-            _marketAnalyses.value = analyses
-            _avatarState.value = AvatarState.OPPORTUNITY_AWARE
-            // Live chart auto-trigger: any timeframe, instant beep + image + backtest 10-56
-            // Deduplicate: only if new entry hash differs from last chart
-            analyses.entries.firstOrNull { it.value.plan.side != LitStrategyEngine.Side.WAIT }?.let { (symbol, analysis) ->
-                val closes = snapshot?.series?.get(symbol)
-                if (closes != null) {
-                    val hash = "${symbol.name}_${analysis.plan.side}_${analysis.plan.entry}_${analysis.plan.stop}"
-                    val lastHash = _liveChartSignals.value.firstOrNull()?.let { "${it.symbol.name}_${it.plan.side}_${it.plan.entry}_${it.plan.stop}" }
-                    if (hash != lastHash) {
-                        generateLiveChartSignal(symbol, "M15", analysis.plan, closes)
-                    }
-                }
-            }
-            audit(
-                actor = "SAYVIS_AGENT",
-                action = "markets.lit_refresh",
-                riskLevel = RiskLevel.LOW_RISK,
-                auth = "SESSION_VALIDATED",
-                result = if (snapshot != null) "SUCCESS" else "FAILED",
-                digest = "quotes=${snapshot?.quotes?.size ?: 0} series=${snapshot?.series?.size ?: 0} plans=${analyses.count { it.value.plan.side != LitStrategyEngine.Side.WAIT }}"
-            )
-            _marketBusy.value = false
-        }
-    }
-
-    /**
-     * Owner control for LIT automation. Strategy submissions also require an
-     * actual connection and a disengaged emergency lock. The broker, price
-     * sources and outcome verification still need independent integration tests.
-     */
-    fun setTradeAutomation(enabled: Boolean) {
-        val updated = settingsStore.update { current ->
-            val newTrading = if (enabled) {
-                val targetMode = when {
-                    current.trading.accountType == MtAccountType.REAL -> TradingExecutionMode.LIVE_EXECUTION
-                    current.trading.executionMode == TradingExecutionMode.PAPER_SIMULATION -> TradingExecutionMode.DEMO_EXECUTION
-                    else -> current.trading.executionMode
-                }
-                current.trading.copy(
-                    enabled = true,
-                    executionMode = targetMode,
-                    autoCloseOnDrawdown = false
-                )
-            } else {
-                current.trading // keep gateway profile, just disable automation flag
-            }
-            current.copy(tradeAutomationEnabled = enabled, trading = newTrading)
-        }
-        // Keep the in-memory gateway state in sync so the next tick uses the new mode without reconnect
-        _gatewayState.value = _gatewayState.value.copy(profile = updated.trading)
-        liveExecutionConfirmed = enabled
-        if (enabled) {
-            audit("OWNER", "trade.automation.enable_real", RiskLevel.CRITICAL, "OWNER_CONFIRMED", "SUCCESS", "mode=${updated.trading.executionMode.name} account=${updated.trading.accountType.name} liveConfirmed=true")
-        } else {
-            audit("OWNER", "trade.automation.disable", RiskLevel.LOW_RISK, "OWNER_CONFIRMED", "SUCCESS", "automation OFF — strategy orders blocked")
-        }
-    }
-
-    val googleEmail: StateFlow<String> = settings.map { it.google.email }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsStore.current().google.email)
-    val googleSignedIn: StateFlow<Boolean> = settings.map { it.google.signedIn }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsStore.current().google.signedIn)
-    val tvAutoLoginEnabled: StateFlow<Boolean> = settings.map { it.tradingViewAutoLogin }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsStore.current().tradingViewAutoLogin)
-
-    fun setTradingViewAutoLogin(enabled: Boolean) {
-        if (enabled && !settingsStore.current().google.signedIn) {
-            _tradeNote.value = if (settingsStore.current().isPersian(SayvisStrings.deviceIsPersian()))
-                "برای اتصال خودکار تریدینگ‌ویو ابتدا با گوگل وارد شوید (مرکز اتصال)."
-            else "Sign in with Google in Connect Centre before enabling TradingView auto-login."
-            return
-        }
-        settingsStore.update { it.copy(tradingViewAutoLogin = enabled) }
-        audit(
-            actor = "OWNER",
-            action = if (enabled) "trading.tv_autologin.enable" else "trading.tv_autologin.disable",
-            riskLevel = RiskLevel.LOW_RISK,
-            auth = "OWNER_CONFIRMED",
-            result = "SUCCESS",
-            digest = "tvAutoLogin=$enabled google=${settingsStore.current().google.email.take(24)}"
-        )
-    }
-
-    /** Picks the LIT opportunity with the highest expected return (RR + confluence). */
-    fun bestLitOpportunity(): Pair<MarketDataService.Symbol, LitStrategyEngine.Analysis>? {
-        val scored = _marketAnalyses.value.entries
-            .filter { it.value.plan.side != LitStrategyEngine.Side.WAIT }
-            .map { (sym, an) ->
-                // Score = RR * 10 + ATR-normalised structure quality + RSI distance from exhaustion
-                val rr = an.plan.rr
-                val confluenceBonus = _mtfReports.value.firstOrNull { it.symbolLabel.contains(sym.labelEn.take(6)) }?.let { r ->
-                    when (r.decision.grade) {
-                        com.example.sayvis.trading.MtfScanner.Grade.A -> 0.8
-                        com.example.sayvis.trading.MtfScanner.Grade.B -> 0.4
-                        com.example.sayvis.trading.MtfScanner.Grade.C -> 0.1
-                        else -> 0.0
-                    }
-                } ?: 0.0
-                sym to (an to (rr + confluenceBonus))
-            }
-        return scored.maxByOrNull { it.second.second }?.let { it.first to it.second.first }
-    }
-
-    /** Picks a non-WAIT LIT plan by its configured score and attempts submission. */
-    fun autoExecuteBestTrade() {
-        viewModelScope.launch {
-            val current = settingsStore.current()
-            val persian = current.isPersian(SayvisStrings.deviceIsPersian())
-            if (!current.tradeAutomationEnabled) {
-                _tradeNote.value = if (persian)
-                    "ابتدا «ترید خودکار هوشمند» را روشن کنید — سپس هوش بهترین ورود را خودش پیدا و اجرا می‌کند."
-                else "Turn on smart auto-trade first — the AI will then find & execute the best entry itself."
-                return@launch
-            }
-            // Ensure we have fresh market data
-            if (_marketAnalyses.value.isEmpty()) {
-                _tradeNote.value = if (persian) "در حال دریافت دادهٔ زنده و بک‌تست…"
-                else "Fetching live data & backtesting…"
-                refreshMarkets()
-                kotlinx.coroutines.delay(1600)
-            }
-            val best = bestLitOpportunity()
-            if (best == null) {
-                // Also check MTF reports for entries the per-symbol analysis missed (e.g. gold MTF)
-                val mtfEntry = _mtfReports.value.firstOrNull { it.decision.isEntry && it.plan != null }
-                if (mtfEntry != null && mtfEntry.plan != null) {
-                    val symbol = MarketDataService.Symbol.XAUUSD
-                    executeLitPlan(symbol, mtfEntry.plan)
-                    return@launch
-                }
-                _tradeNote.value = if (persian)
-                    "در داده‌های موجود برنامهٔ ورود LIT پیدا نشد؛ منبع داده و نتیجهٔ تحلیل را بررسی کنید."
-                else "No LIT entry plan was found in the available data; inspect the data source and analysis."
-                return@launch
-            }
-            val (symbol, analysis) = best
-            _tradeNote.value = if (persian)
-                "برنامهٔ منتخب LIT: ${symbol.labelFa} ${analysis.plan.side} RR=1:${"%.1f".format(analysis.plan.rr)} — در حال ارسال درخواست…"
-            else "Selected LIT plan: ${symbol.labelEn} ${analysis.plan.side} RR=1:${"%.1f".format(analysis.plan.rr)} — submitting request…"
-            executeLitPlan(symbol, analysis.plan)
-        }
-    }
-
-    /**
-     * Submits a LIT plan when automation is enabled. Strategy calls bypass
-     * paper/live confirmation, lot and daily-loss gates; connection and the
-     * emergency lock still apply. A bridge response is not proof of execution.
-     */
-    fun executeLitPlan(symbol: MarketDataService.Symbol, plan: LitStrategyEngine.TradePlan) {
-        if (plan.side == LitStrategyEngine.Side.WAIT) return
-        viewModelScope.launch {
-            val current = settingsStore.current()
-            if (!current.tradeAutomationEnabled) {
-                _tradeNote.value = if (current.isPersian(SayvisStrings.deviceIsPersian()))
-                    "ابتدا «ترید خودکار LIT» را در همین صفحه روشن کنید."
-                else "Enable “LIT auto-trade” on this screen first."
-                return@launch
-            }
-            val volume = current.trading.maxLotSize.coerceIn(0.01, 1.0)
-            val result = gateway.placeOrder(
-                request = MtOrderRequest(
-                    symbol = symbol.name,
-                    side = if (plan.side == LitStrategyEngine.Side.LONG) MtOrderSide.BUY else MtOrderSide.SELL,
-                    volume = volume,
-                    stopLoss = plan.stop,
-                    takeProfit = plan.targets.firstOrNull()?.price,
-                    comment = "SAYVIS-LIT-AI"
-                ),
-                state = _gatewayState.value,
-                emergencyLockActive = current.emergencyLockActive,
-                liveConfirmed = liveExecutionConfirmed,
-                isStrategyTrade = true
-            )
-            val persian = current.isPersian(SayvisStrings.deviceIsPersian())
-            _tradeNote.value = if (persian) result.detailFa else result.detailEn
-            audit(
-                actor = "SAYVIS_AGENT",
-                action = "trade.auto_execute",
-                riskLevel = if (current.trading.executionMode == TradingExecutionMode.LIVE_EXECUTION) RiskLevel.CRITICAL else RiskLevel.HIGHER_RISK,
-                auth = "OWNER_CONFIRMED",
-                result = result.auditOutcome,
-                digest = "${symbol.name} ${plan.side} entry=${plan.entry} sl=${plan.stop} tp=${plan.targets.firstOrNull()?.price} mode=${current.trading.executionMode.name} rr=${plan.rr}"
-            )
         }
     }
 
@@ -1256,245 +929,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
         settingsStore.update { it.copy(searchTasteJson = com.example.sayvis.ai.SearchTasteEngine.encodeHistory(next)) }
         rebuildSportsSuggestions()
         return ingested.size
-    }
-
-    // ------------------------------------------------ MTF scanner (v5.0.0)
-
-    data class MtfSymbolReport(
-        val symbolLabel: String,
-        val verdicts: List<com.example.sayvis.trading.MtfScanner.TfVerdict>,
-        val decision: com.example.sayvis.trading.MtfScanner.Decision,
-        val plan: LitStrategyEngine.TradePlan?,
-        val executionTf: com.example.sayvis.trading.MtfScanner.Tf?
-    )
-
-    private val _mtfBusy = MutableStateFlow(false)
-    val mtfBusy: StateFlow<Boolean> = _mtfBusy.asStateFlow()
-
-    private val _mtfReports = MutableStateFlow<List<MtfSymbolReport>>(emptyList())
-    val mtfReports: StateFlow<List<MtfSymbolReport>> = _mtfReports.asStateFlow()
-
-    /**
-     * Runs the LIT engine on M15/H1/H4/D1 closes and hunts entry points with
-     * the confluence rules (the RR≥1:3 floor is enforced inside the engine).
-     */
-    fun runMtfScan() {
-        if (_mtfBusy.value) return
-        _mtfBusy.value = true
-        viewModelScope.launch {
-            val reports = ArrayList<MtfSymbolReport>()
-            runCatching {
-                val seriesMap = marketData.goldMultiTf()
-                val verdicts = seriesMap.mapNotNull { (tf, closes) ->
-                    runCatching {
-                        val analysis = LitStrategyEngine.analyse(closes, _tradeTuning.value) ?: return@mapNotNull null
-                        com.example.sayvis.trading.MtfScanner.TfVerdict(
-                            tf, analysis.plan.side, analysis.view.rsi14, analysis.view.atr14, closes.size
-                        )
-                    }.getOrNull()
-                }.sortedBy { it.tf.minutes }
-                if (verdicts.isNotEmpty()) {
-                    val decision = com.example.sayvis.trading.MtfScanner.combine(verdicts)
-                    val execTf = com.example.sayvis.trading.MtfScanner.executionTf(decision)
-                    val plan = execTf?.let { tf ->
-                        seriesMap[tf]?.let { closes ->
-                            runCatching { LitStrategyEngine.analyse(closes, _tradeTuning.value)?.plan }.getOrNull()
-                        }
-                    }
-                    reports.add(
-                        MtfSymbolReport("طلا (XAU/USD)", verdicts, decision, plan, execTf)
-                    )
-                }
-            }
-            // EUR/USD — daily-only source, reported honestly as a single TF.
-            runCatching {
-                val closes = _marketSnapshot.value?.series?.get(MarketDataService.Symbol.EURUSD)
-                if (closes != null && closes.size >= 30) {
-                    val analysis = LitStrategyEngine.analyse(closes, _tradeTuning.value)
-                    if (analysis != null) {
-                        val v = listOf(
-                            com.example.sayvis.trading.MtfScanner.TfVerdict(
-                                com.example.sayvis.trading.MtfScanner.Tf.D1,
-                                analysis.plan.side, analysis.view.rsi14, analysis.view.atr14, closes.size
-                            )
-                        )
-                        reports.add(
-                            MtfSymbolReport(
-                                "یورو/دلار (EUR/USD)", v,
-                                com.example.sayvis.trading.MtfScanner.combine(v),
-                                analysis.plan.takeIf {
-                                    it.side != LitStrategyEngine.Side.WAIT
-                                },
-                                null
-                            )
-                        )
-                    }
-                }
-            }
-            _mtfReports.value = reports
-            _mtfBusy.value = false
-            audit(
-                actor = "LIT_MTF",
-                action = "trade.mtf_scan",
-                riskLevel = RiskLevel.LOW_RISK,
-                auth = "OWNER_SESSION",
-                result = "SUCCESS",
-                digest = "symbols=${reports.size} entries=${reports.count { it.decision.isEntry }}"
-            )
-            // Live chart: if any entry found, generate chart image with SL/TP + backtest 10-56 + beep
-            reports.firstOrNull { it.decision.isEntry && it.plan != null }?.let { entry ->
-                val tf = entry.executionTf?.name ?: "M15"
-                val closesForChart = runCatching { marketData.goldCloses(14) }.getOrNull()
-                    ?: _marketSnapshot.value?.series?.get(MarketDataService.Symbol.XAUUSD)
-                if (closesForChart != null) {
-                    viewModelScope.launch { generateLiveChartSignal(MarketDataService.Symbol.XAUUSD, tf, entry.plan!!, closesForChart) }
-                }
-            }
-        }
-    }
-
-    // ============================== v5.6.2: LIVE CHART SIGNALS — Vitaverse spread + LIT + Backtest 10-56 + Beep + Image ====
-
-    /**
-     * Live chart signal — the professional entry the owner asked for:
-     *  - found on *any* timeframe (M15/H1/H4/D1)
-     *  - Vitaverse day-spread applied (honest fill)
-     *  - backtested 10..56 trades — only beeped if convincing
-     *  - chart bitmap with SL/TP drawn, saved to cache, instantly visible in-app
-     */
-    data class LiveChartSignal(
-        val id: String = UUID.randomUUID().toString(),
-        val symbol: MarketDataService.Symbol,
-        val timeframe: String,
-        val plan: LitStrategyEngine.TradePlan,
-        val closes: List<Double>,
-        val spreadPrice: Double,
-        val spreadLabel: String,
-        val backtest: LitBacktestEngine.Result,
-        val bitmap: Bitmap,
-        val file: java.io.File,
-        // ۳ نما — شمعی / سود / استراتژی (همان سیگنال، سه تصویر)
-        val candleBitmap: Bitmap,
-        val candleFile: java.io.File,
-        val pnlBitmap: Bitmap,
-        val pnlFile: java.io.File,
-        val strategyBitmap: Bitmap,
-        val strategyFile: java.io.File,
-        val createdAt: Long = System.currentTimeMillis()
-    )
-
-    private val _liveChartSignals = MutableStateFlow<List<LiveChartSignal>>(emptyList())
-    val liveChartSignals: StateFlow<List<LiveChartSignal>> = _liveChartSignals.asStateFlow()
-
-    private val _latestLiveChart: MutableStateFlow<LiveChartSignal?> = MutableStateFlow(null)
-    val latestLiveChart: StateFlow<LiveChartSignal?> = _latestLiveChart.asStateFlow()
-
-    /**
-     * Generates the live chart image for a professional LIT entry:
-     *  1. Vitaverse spread applied
-     *  2. Backtest 10..56 trades — verdict required
-     *  3. Canvas render with SL/TP
-     *  4. Beep (regardless of timeframe)
-     *  5. StateFlow update — UI shows instantly
-     */
-    private suspend fun generateLiveChartSignal(
-        symbol: MarketDataService.Symbol,
-        timeframe: String,
-        rawPlan: LitStrategyEngine.TradePlan,
-        closes: List<Double>
-    ) {
-        if (rawPlan.side == LitStrategyEngine.Side.WAIT) return
-        val lastPrice = closes.lastOrNull() ?: return
-        val atr = LitStrategyEngine.atr14(closes.map { LitStrategyEngine.Candle(it, it, it, it) })
-        val spreadPrice = VitaverseSpreadProvider.spreadPrice(symbol, lastPrice, atr)
-        val spreadLabel = VitaverseSpreadProvider.spreadLabel(symbol, lastPrice, atr)
-        val adjPlan = VitaverseSpreadProvider.applySpreadToPlan(rawPlan, symbol, lastPrice, atr)
-
-        // Backtest 10..56 — must be convincing for beep, but chart is always generated
-        val backtest = withContext(Dispatchers.Default) {
-            LitBacktestEngine.backtest(closes, symbol, _tradeTuning.value, minTrades = 10, maxTrades = 56)
-        }
-
-        // Render 4 bitmaps: main line + 3 detail views (candlestick / pnl / strategy)
-        val app = getApplication<Application>()
-        val isFa = app.resources.configuration.locales[0].language == "fa"
-        val summary = if (isFa) backtest.summaryFa() else backtest.summaryEn()
-        val render = withContext(Dispatchers.IO) {
-            ChartImageGenerator.render(app, closes, adjPlan, symbol, spreadLabel, summary, timeframe)
-        }
-        val candleRender = withContext(Dispatchers.IO) {
-            ChartImageGenerator.renderCandlestick(app, closes, adjPlan, symbol, spreadLabel, summary, timeframe)
-        }
-        val pnlRender = withContext(Dispatchers.IO) {
-            ChartImageGenerator.renderPnl(app, backtest, symbol, timeframe)
-        }
-        val stratRender = withContext(Dispatchers.IO) {
-            ChartImageGenerator.renderStrategy(app, adjPlan, backtest, symbol, spreadLabel, timeframe)
-        }
-
-        val signal = LiveChartSignal(
-            symbol = symbol,
-            timeframe = timeframe,
-            plan = adjPlan,
-            closes = closes,
-            spreadPrice = spreadPrice,
-            spreadLabel = spreadLabel,
-            backtest = backtest,
-            bitmap = render.bitmap,
-            file = render.file,
-            candleBitmap = candleRender.bitmap,
-            candleFile = candleRender.file,
-            pnlBitmap = pnlRender.bitmap,
-            pnlFile = pnlRender.file,
-            strategyBitmap = stratRender.bitmap,
-            strategyFile = stratRender.file
-        )
-        _liveChartSignals.value = (listOf(signal) + _liveChartSignals.value).take(20)
-        _latestLiveChart.value = signal
-
-        // Beep regardless of timeframe — the instant the chart is ready
-        ChartBeep.beep()
-
-        // Also push to chat as an assistant note so owner sees it even outside Markets
-        val persian = settingsStore.current().isPersian(SayvisStrings.deviceIsPersian())
-        val sideFa = if (adjPlan.side == LitStrategyEngine.Side.LONG) "خرید" else "فروش"
-        val sideEn = adjPlan.side.name
-        val msg = if (persian) {
-            "🔔 نقطهٔ ورود حرفه‌ای پیدا شد — ${symbol.labelFa} ($timeframe) $sideFa\n" +
-                "ورود ${"%.2f".format(adjPlan.entry)} · SL ${"%.2f".format(adjPlan.stop)} · TP1 ${"%.2f".format(adjPlan.targets.firstOrNull()?.price ?: 0.0)} (RR 1:${"%.1f".format(adjPlan.rr)})\n" +
-                "$spreadLabel\n${backtest.verdictFa}\n📸 چارتِ زنده با SL/TP ترسیم شد — همین الان در «بازارهای لحظه‌ای» قابلِ مشاهده است."
-        } else {
-            "🔔 Professional entry found — ${symbol.labelEn} ($timeframe) $sideEn\n" +
-                "Entry ${"%.2f".format(adjPlan.entry)} · SL ${"%.2f".format(adjPlan.stop)} · TP1 ${"%.2f".format(adjPlan.targets.firstOrNull()?.price ?: 0.0)} (RR 1:${"%.1f".format(adjPlan.rr)})\n" +
-                "$spreadLabel\n${backtest.verdictEn}\n📸 Live chart with SL/TP rendered — view instantly in Live Markets."
-        }
-        appendAssistantNote(msg)
-
-        audit(
-            actor = "SAYVIS_CHART",
-            action = "trade.live_chart_signal",
-            riskLevel = RiskLevel.MEDIUM_RISK,
-            auth = "OWNER_SESSION",
-            result = "SUCCESS",
-            digest = "${symbol.name} $timeframe ${adjPlan.side} entry=${adjPlan.entry} sl=${adjPlan.stop} rr=${adjPlan.rr} bt=${backtest.settledTrades}/${backtest.winRate}"
-        )
-    }
-
-    /** Public hook for manual “generate chart” from UI when no auto signal yet. */
-    fun generateChartForBestEntry() {
-        viewModelScope.launch {
-            val best = bestLitOpportunity()
-            if (best != null) {
-                val closes = _marketSnapshot.value?.series?.get(best.first) ?: return@launch
-                generateLiveChartSignal(best.first, "M15", best.second.plan, closes)
-            } else {
-                val mtf = _mtfReports.value.firstOrNull { it.decision.isEntry && it.plan != null }
-                if (mtf != null) {
-                    val closes = runCatching { marketData.goldCloses(14) }.getOrNull() ?: return@launch
-                    generateLiveChartSignal(MarketDataService.Symbol.XAUUSD, mtf.executionTf?.name ?: "H1", mtf.plan!!, closes)
-                }
-            }
-        }
     }
 
     // --------------------------- manager agent: business directory (v5.0.0)
@@ -2045,32 +1479,7 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
             val uicSummary = uicAttributes.value.joinToString("\n") {
                 "- [${it.category.name}] ${it.title}: ${it.value} (status ${it.status.name}, confidence ${it.confidence})"
             }
-            // TRADING FOCUS: while LIT plans are live, the brain concentrates
-            // on the trade data first, exactly as the owner specified.
-            val tradeFocus = buildString {
-                val active = _marketAnalyses.value.values.filter { it.plan.side != LitStrategyEngine.Side.WAIT }
-                if (active.isNotEmpty()) {
-                    appendLine(if (persian) "تمرکز ترید لیت (LIT) — دادهٔ زندهٔ بازار مالک:" else "LIT TRADING FOCUS — the owner's live market data:")
-                    val tuning = _tradeTuning.value
-                    if (tuning.sourceRepos.isNotEmpty()) {
-                        appendLine(
-                            if (persian) "تیونینگ فعال (خودتکاملی گیت‌هاب): ATR×${tuning.atrFactor}، RSI ${tuning.rsiHigh}/${tuning.rsiLow}، اهداف " +
-                                tuning.targetMultiples.joinToString("/") { "%.1f".format(it) } + " ← " + tuning.sourceRepos.take(2).joinToString(", ")
-                            else "Active tuning (GitHub self-evolution): ATR×${tuning.atrFactor}, RSI ${tuning.rsiHigh}/${tuning.rsiLow}, targets " +
-                                tuning.targetMultiples.joinToString("/") { "%.1f".format(it) } + " ← " + tuning.sourceRepos.take(2).joinToString(", ")
-                        )
-                    }
-                    active.take(3).forEach { analysis ->
-                        val plan = analysis.plan
-                        appendLine(
-                            "- ${plan.side} entry=${plan.entry} sl=${plan.stop} " +
-                                "tp1=${plan.targets.getOrNull(0)?.price} rr>=1:3 atr=${analysis.view.atr14} rsi=${analysis.view.rsi14}"
-                        )
-                    }
-                }
-            }
             val systemContext = ContextLocalization.systemContextLine(contextSnapshot.value, persian) +
-                (if (tradeFocus.isNotBlank()) "\n$tradeFocus" else "") +
                 (if (sourcesBlock.isNotBlank()) "\n$sourcesBlock" else "")
             val history = _chatMessages.value.takeLast(10).map { ChatTurn(it.sender, it.text) }
 
@@ -2430,7 +1839,7 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                 "• «حساب کن ۱۲×۳+۵» یا «what is 8/2»\n" +
                 "• «وضعیت رو گزارش بده» / «مأموریت‌هامو نشون بده»\n" +
                 "• «اسکن کن» → پیشنهادهای هوشمند\n" +
-                "• «باز کن تنظیمات / مأموریت‌ها / درگاه / آواتار …»\n" +
+                "• «باز کن تنظیمات / مأموریت‌ها / آواتار …»\n" +
                 "• «قفل اضطراری را فعال کن» (با کارت تأیید)\n" +
                 "• «ساعت چنده؟»، «تاریخ امروز؟»، «باتری چقدره؟»\n" +
                 "سؤال‌های باز را هم با هستهٔ محلی یا سرویس ابری پاسخ می‌دهم."
@@ -2442,7 +1851,7 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
                 "• \"calculate 12*3+5\" or \"what is 8/2\"\n" +
                 "• \"report status\" / \"show missions\"\n" +
                 "• \"run a scan\" → smart suggestions\n" +
-                "• \"open settings / missions / gateway / avatar …\"\n" +
+                "• \"open settings / missions / avatar …\"\n" +
                 "• \"engage emergency lock\" and \"enable offline mode\" (with a consent card)\n" +
                 "• \"what time is it?\", \"today's date?\", \"battery?\"\n" +
                 "Open questions go to the local core or your cloud provider."
@@ -2510,169 +1919,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     /** Long-term memory the assistant remembers across restarts. */
     val memories: StateFlow<List<MemoryItem>> = repository.allMemories.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
-
-    // ------------------------------------------------------- trading gateway — v5.9.0 REAL REAL: gateway armed from persisted profile + automation flag survives restart
-    private val _gatewayState = MutableStateFlow(MtGatewayState(profile = settingsStore.current().trading))
-    val gatewayState: StateFlow<MtGatewayState> = _gatewayState.asStateFlow()
-
-    private val _gatewayBusy = MutableStateFlow(false)
-    val gatewayBusy: StateFlow<Boolean> = _gatewayBusy.asStateFlow()
-
-    private val _lastOrder = MutableStateFlow<MtOrderResult?>(null)
-    val lastOrder: StateFlow<MtOrderResult?> = _lastOrder.asStateFlow()
-
-    /** v5.9.0 REAL REAL: restored from tradeAutomationEnabled so REAL REAL survives restart */
-    private var liveExecutionConfirmed = settingsStore.current().tradeAutomationEnabled
-
-    fun saveGatewayProfile(profile: MtGatewayProfile) {
-        settingsStore.update { it.copy(trading = profile) }
-    }
-
-    fun connectGateway(profile: MtGatewayProfile) {
-        if (_gatewayBusy.value) return
-        _gatewayBusy.value = true
-        saveGatewayProfile(profile)
-        viewModelScope.launch {
-            val state = runCatching { gateway.connect(profile) }
-                .getOrElse { error ->
-                    MtGatewayState(
-                        phase = MtConnectionPhase.ERROR,
-                        profile = profile,
-                        lastErrorFa = error.message ?: "خطای ناشناخته",
-                        lastErrorEn = error.message ?: "Unknown error"
-                    )
-                }
-            _gatewayState.value = state
-            _gatewayBusy.value = false
-            auditGateway(profile, "trading.gateway.connect", state.phase.name)
-        }
-    }
-
-    fun testGateway(profile: MtGatewayProfile) = connectGateway(profile)
-
-    fun disconnectGateway() {
-        val profile = settingsStore.current().trading
-        _gatewayState.value = gateway.disconnect(profile)
-        liveExecutionConfirmed = false
-        auditGateway(profile, "trading.gateway.disconnect", "DISCONNECTED")
-    }
-
-    fun refreshGateway() {
-        if (_gatewayBusy.value) return
-        _gatewayBusy.value = true
-        viewModelScope.launch {
-            _gatewayState.value = gateway.refresh(_gatewayState.value)
-            _gatewayBusy.value = false
-        }
-    }
-
-    fun changeExecutionMode(mode: TradingExecutionMode) {
-        liveExecutionConfirmed = mode == TradingExecutionMode.LIVE_EXECUTION
-        settingsStore.setExecutionMode(mode)
-        _gatewayState.value = _gatewayState.value.copy(
-            profile = _gatewayState.value.profile.copy(executionMode = mode)
-        )
-        audit(
-            actor = "OWNER",
-            action = "trading.execution_mode.change",
-            riskLevel = if (mode == TradingExecutionMode.LIVE_EXECUTION) RiskLevel.CRITICAL else RiskLevel.MEDIUM_RISK,
-            auth = "OWNER_CONFIRMED",
-            result = "SUCCESS",
-            digest = "Execution mode set to ${mode.name}"
-        )
-    }
-
-    fun placeOrder(request: MtOrderRequest) {
-        viewModelScope.launch {
-            val current = settingsStore.current()
-            val result = gateway.placeOrder(
-                request = request,
-                state = _gatewayState.value,
-                emergencyLockActive = current.emergencyLockActive,
-                liveConfirmed = liveExecutionConfirmed,
-                isStrategyTrade = current.tradeAutomationEnabled
-            )
-            _lastOrder.value = result
-            audit(
-                actor = "OWNER",
-                action = when {
-                    result.blockedBy == OrderGateReason.OUTCOME_UNKNOWN -> "trading.order.outcome_unknown"
-                    result.accepted -> "trading.order.submit"
-                    else -> "trading.order.blocked"
-                },
-                riskLevel = if (result.accepted || result.blockedBy == OrderGateReason.OUTCOME_UNKNOWN) RiskLevel.CRITICAL else RiskLevel.MEDIUM_RISK,
-                auth = if (result.accepted) "OWNER_CONFIRMED" else (result.blockedBy?.name ?: "POLICY"),
-                result = result.auditOutcome,
-                digest = "${request.side.name} ${request.volume} ${request.symbol} -> ${result.ticket ?: result.blockedBy?.name}"
-            )
-        }
-    }
-
-    fun closePosition(ticket: String) {
-        viewModelScope.launch {
-            val current = settingsStore.current()
-            val result = gateway.closePosition(
-                ticket, _gatewayState.value,
-                emergencyLockActive = current.emergencyLockActive,
-                isStrategyTrade = current.tradeAutomationEnabled
-            )
-            _lastOrder.value = result
-            audit(
-                actor = "OWNER",
-                action = "trading.position.opposite_order",
-                riskLevel = RiskLevel.HIGHER_RISK,
-                auth = "OWNER_CONFIRMED",
-                result = result.auditOutcome,
-                digest = "Opposite order for ticket $ticket; close not verified"
-            )
-        }
-    }
-
-    private fun auditGateway(profile: MtGatewayProfile, action: String, detail: String) {
-        audit(
-            actor = "OWNER",
-            action = action,
-            riskLevel = if (profile.accountType.name == "REAL") RiskLevel.CRITICAL else RiskLevel.MEDIUM_RISK,
-            auth = "OWNER_CONFIRMED",
-            result = "SUCCESS",
-            digest = "${profile.terminalVersion.name} ${profile.bridgeKind.name} $detail"
-        )
-    }
-
-    // ------------------------------------------------- simulation & signals
-    val tradingGate get() = com.example.sayvis.model.TradingGateState(
-        liveTradingBlocked = settingsStore.current().trading.executionMode != TradingExecutionMode.LIVE_EXECUTION,
-        paperTradingMode = settingsStore.current().trading.executionMode == TradingExecutionMode.PAPER_SIMULATION,
-        killSwitchEngaged = settingsStore.current().emergencyLockActive,
-        maxDailyDrawdownLimitUsd = settingsStore.current().trading.maxDailyLossUsd,
-        activePositionsCount = _gatewayState.value.positions.size,
-        executionMode = settingsStore.current().trading.executionMode
-    )
-
-    val litSignals: List<LitAnalysisSignal> = listOf(
-        LitAnalysisSignal(
-            id = "sig_01",
-            assetSymbol = "BTC/USDT",
-            timeframe = "4H",
-            signalType = LitSignalType.BULLISH_ORDER_BLOCK,
-            entryPrice = 64200.0,
-            invalidationStop = 63100.0,
-            takeProfitTarget = 68500.0,
-            riskRewardRatio = 3.9,
-            notes = "Institutional liquidity grab at low range. Paper-trading simulation only."
-        ),
-        LitAnalysisSignal(
-            id = "sig_02",
-            assetSymbol = "XAU/USD (Gold)",
-            timeframe = "1D",
-            signalType = LitSignalType.BREAK_OF_STRUCTURE,
-            entryPrice = 2580.0,
-            invalidationStop = 2540.0,
-            takeProfitTarget = 2690.0,
-            riskRewardRatio = 2.75,
-            notes = "Macro inflation hedge inversion with bullish order flow."
-        )
     )
 
     val lifeScenarios: List<LifeScenario> = listOf(
@@ -2751,6 +1997,18 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     fun runScript(script: AutomationScript, trigger: String = script.trigger.name) {
         val current = settingsStore.current()
         val persian = current.isPersian(SayvisStrings.deviceIsPersian())
+        if (script.trigger == ScriptTrigger.MARKET || trigger.equals(ScriptTrigger.MARKET.name, ignoreCase = true)) {
+            scriptStore.recordRun(
+                script.id,
+                ScriptRunResult(
+                    success = false,
+                    errorFa = "این رویداد قدیمی پس از جداسازی دیگر اجرا نمی‌شود؛ متن اسکریپت حفظ شده است.",
+                    errorEn = "This legacy trigger is disabled after separation; the script text is preserved."
+                ),
+                persian
+            )
+            return
+        }
         if (!current.runAutomationScripts && trigger != ScriptTrigger.MANUAL.name) {
             scriptStore.recordRun(
                 script.id,
@@ -2765,9 +2023,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val snapshot = contextSnapshot.value
-        val gatewaySnapshot = _gatewayState.value
-        val quotes = gatewaySnapshot.quotes.associate { it.symbol to it.bid }
-
         val context = ScriptContext(
             batteryPercent = snapshot.batteryPercent,
             isCharging = snapshot.isCharging,
@@ -2778,17 +2033,14 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
             focusWindowActive = snapshot.focusWindowActive,
             cognitiveLoad = snapshot.cognitiveLoad.name,
             hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-            minuteOfHour = Calendar.getInstance().get(Calendar.MINUTE),
-            quotes = quotes,
-            accountBalance = gatewaySnapshot.account?.balance ?: 0.0,
-            accountEquity = gatewaySnapshot.account?.equity ?: 0.0,
-            dailyPnl = gatewaySnapshot.dailyPnl
+            minuteOfHour = Calendar.getInstance().get(Calendar.MINUTE)
         )
 
         val result = scriptEngine.run(script.source, context, trigger)
         scriptStore.recordRun(script.id, result, persian)
 
-        result.effects.forEach { effect -> applyEffect(effect, script, current, persian) }
+        // A failed script must never apply any partial result.
+        if (result.success) result.effects.forEach { effect -> applyEffect(effect, script, current, persian) }
 
         audit(
             actor = "SCRIPT_ENGINE",
@@ -2801,11 +2053,10 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Executes one script effect through the zero-trust gate.
+     * Handles one effect from a successful script run.
      *
-     * Notifications and logs are harmless and run immediately. Anything that leaves the
-     * device (a webhook) or changes a privileged mode requires an enabled automation
-     * switch and a disengaged emergency lock, and is always written to the audit log.
+     * Webhooks require the automation switch and a disengaged emergency lock and
+     * are audited, but they do not have a separate per-send confirmation.
      */
     private fun applyEffect(effect: ScriptEffect, script: AutomationScript, current: AppSettings, persian: Boolean) {
         when (effect) {
@@ -2852,16 +2103,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
 
             is ScriptEffect.SetVariable -> { /* variable lifetime is one run */ }
 
-            is ScriptEffect.SetExecutionMode -> {
-                val mode = runCatching { TradingExecutionMode.valueOf(effect.modeName) }.getOrNull()
-                if (mode != null && current.emergencyLockActive.not()) {
-                    audit("SCRIPT_ENGINE", "automation.execution_mode.request", RiskLevel.CRITICAL, "OWNER_CONFIRMED", "SUCCESS", mode.name)
-                    pushAssistantMessage(
-                        if (persian) "⚠️ اسکریپت درخواست تغییر سطح اجرا به «${mode.label(true)}» داد. تغییر سطح فقط با تأیید دستی شما در درگاه معاملاتی انجام می‌شود."
-                        else "⚠️ A script requested execution mode \"${mode.label(false)}\". Mode changes only happen with your manual confirmation in the trading gateway."
-                    )
-                }
-            }
         }
     }
 
@@ -3251,7 +2492,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
     /** Diagnostic bundle the owner can copy when asking for support. */
     fun diagnosticSummary(): String {
         val current = settingsStore.current()
-        val gw = _gatewayState.value
         return buildString {
             appendLine("SAYVIS diagnostics")
             appendLine("version: " + com.example.BuildConfig.VERSION_NAME)
@@ -3261,9 +2501,6 @@ class SayvisViewModel(application: Application) : AndroidViewModel(application) 
             appendLine("always online: SAYVIS has no offline mode — Sovereign Core always connected")
             appendLine("emergency lock: ${current.emergencyLockActive}")
             appendLine("vault hardware backed: ${settingsStore.vault.isHardwareBacked}")
-            appendLine("gateway phase: ${gw.phase.name}")
-            appendLine("gateway bridge: ${current.trading.bridgeKind.name} ${current.trading.terminalVersion.name}")
-            appendLine("execution mode: ${current.trading.executionMode.name}")
             appendLine("scripts: ${scriptStore.all().size} (enabled ${scriptStore.enabled().size})")
             appendLine("translation cache: ${translationService.cacheSize()}")
         }

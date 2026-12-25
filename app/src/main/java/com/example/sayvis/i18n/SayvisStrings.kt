@@ -10,7 +10,7 @@ import java.util.Locale
  * English when the owner picks Persian**: navigation labels, section headers, buttons,
  * hints, statuses, dialogs and error messages are all resolved here, offline, with no
  * dependency on a network model. Free-form text that cannot be enumerated (AI answers,
- * broker notes, user-entered titles) is handled separately by
+ * historical audit notes, user-entered titles) is handled separately by
  * `com.example.sayvis.ai.TranslationService`.
  *
  * Access it inside Compose with `val s = LocalStrings.current`.
@@ -40,7 +40,6 @@ class SayvisStrings(val fa: Boolean) {
         t("همهٔ قابلیت‌ها در یک نگاه؛ روی هر کارت بزنید تا باز شود.", "Every capability at a glance — tap a card to open it.")
     val toolsGroupWork get() = t("کار و برنامه‌ریزی", "Work & Planning")
     val toolsGroupMind get() = t("شناخت و ادراک", "Cognition & Context")
-    val toolsGroupMoney get() = t("مالی و معاملات", "Finance & Trading")
     val toolsGroupSystem get() = t("سیستم و توسعه", "System & Development")
 
     val toolMissions get() = t("مأموریت‌ها و کارها", "Missions & Tasks")
@@ -49,10 +48,6 @@ class SayvisStrings(val fa: Boolean) {
     val toolUicHint get() = t("ترجیحات، عادت‌ها و اهدافی که سایو از شما می‌داند", "Preferences, habits and goals SAYO knows about you")
     val toolAware get() = t("پیشنهادهای هوشمند", "Smart Suggestions")
     val toolAwareHint get() = t("هشدارها و فرصت‌هایی که سیستم خودش تشخیص می‌دهد", "Alerts and opportunities the system detects on its own")
-    val toolTrading get() = t("معاملات و بازار", "Trading & Markets")
-    val toolTradingHint get() = t("سیگنال‌ها، پورتفو و اتصال به ترمینال", "Signals, portfolio and terminal connection")
-    val toolGateway get() = t("درگاه ترمینال ترید", "Trading Terminal Gateway")
-    val toolGatewayHint get() = t("اتصال متاتریدر ۴/۵ به سایویس", "Connect MetaTrader 4/5 to SAYVIS")
     val toolScripts get() = t("اسکریپت و خودکارسازی", "Scripts & Automation")
     val toolScriptsHint get() = t("کدنویسی قانون و ربات شخصی", "Write your own rules and personal bots")
     val toolSecurity get() = t("امنیت و دستگاه‌ها", "Security & Devices")
@@ -106,7 +101,6 @@ class SayvisStrings(val fa: Boolean) {
     val sectionPermissions get() = t("دسترسی‌های دستگاه", "Device permissions")
     val permOpenSettings get() = t("تنظیمات دسترسی‌ها", "Open permission settings")
     val sectionAi get() = t("هوش مصنوعی و API", "Artificial Intelligence & API")
-    val sectionTrading get() = t("درگاه معاملاتی", "Trading Gateway")
     val sectionAutomation get() = t("خودکارسازی و کدنویسی", "Automation & Scripting")
     val sectionSecurity get() = t("امنیت و حریم خصوصی", "Security & Privacy")
     val sectionData get() = t("داده‌ها", "Data")
@@ -118,8 +112,8 @@ class SayvisStrings(val fa: Boolean) {
     val persianDigitsHint get() = t("نمایش ۱۲۳ به‌جای 123 در همهٔ برنامه", "Show ۱۲۳ instead of 123 everywhere")
     val autoTranslate get() = t("ترجمهٔ هوشمند متن‌های آزاد", "AI translation of free text")
     val autoTranslateHint get() =
-        t("متن‌هایی که در واژه‌نامه نیستند (پاسخ هوش مصنوعی، یادداشت بروکر) آنلاین ترجمه می‌شوند",
-            "Text with no dictionary entry (AI answers, broker notes) is translated online")
+        t("متن‌هایی که در واژه‌نامه نیستند (پاسخ هوش مصنوعی، یادداشت شخصی) آنلاین ترجمه می‌شوند",
+            "Text with no dictionary entry (AI answers, personal notes) is translated online")
     val markTranslated get() = t("علامت‌گذاری متن ماشینی", "Mark machine-translated text")
     val forceRtl get() = t("چینش راست‌به‌چپ در فارسی", "Right-to-left layout in Persian")
     val appearance get() = t("حالت نمایش", "Appearance")
@@ -219,15 +213,13 @@ class SayvisStrings(val fa: Boolean) {
     )
     val googleRecheck get() = t("بررسی مجدد کلیپ‌بورد", "Re-check clipboard")
 
-    // Agent hub (five specialists + self-evolution)
-    val agentHubHint get() = t("پنج ایجنت تخصصی — مغزِ رایگانِ بهترین، خودکار انتخاب می‌شود", "Five specialist agents — the best free brain is chosen automatically")
+    // Agent hub (four specialists + self-evolution)
+    val agentHubHint get() = t("چهار ایجنت تخصصی — مغزِ رایگانِ بهترین، خودکار انتخاب می‌شود", "Four specialist agents — the best free brain is chosen automatically")
     val agentKindResearch get() = t("پژوهش", "Research")
-    val agentKindTrade get() = t("ترید", "Trade")
     val agentKindContent get() = t("محتوا", "Content")
     val agentKindWeb get() = t("طراحی سایت", "Web design")
     val agentKindApp get() = t("اپ‌سازی", "App builder")
     val agentAutoBrain get() = t("⚡ انتخاب خودکار بهترین هوش مصنوعی رایگان و کم‌مصرف در هر اجرا", "⚡ Best free, token-lean AI is auto-selected on every run")
-    val agentGoalTrade get() = t("مثلاً: تحلیل طلا در هفتهٔ جاری با سناریوها", "e.g. analyse gold this week with scenarios")
     val agentGoalContent get() = t("مثلاً: تقویم محتوای پیج پوشاک برای هفتهٔ آینده", "e.g. content calendar for my fashion page")
     val agentGoalWeb get() = t("مثلاً: لندینگ مینیمال برای استودیو طراحی", "e.g. minimal landing for a design studio")
     val agentGoalApp get() = t("مثلاً: اپ یادداشت با هم‌گام‌سازی محلی", "e.g. a notes app with local sync")
@@ -246,59 +238,6 @@ class SayvisStrings(val fa: Boolean) {
         "Sees you through the selfie camera and repaints you as a live robotic portrait — fully on-device"
     )
     val mirrorHint get() = t("صورت‌تان را داخل کادر نگه دارید…", "Hold your face inside the frame…")
-
-    // Live markets + LIT strategy
-    val marketsRefresh get() = t("به‌روزرسانی", "Refresh")
-    val marketsRefreshing get() = t("در حال دریافت…", "Fetching…")
-    val marketsPullHint get() = t("برای دریافت قیمت‌های زنده و تحلیل LIT، «به‌روزرسانی» را بزنید.", "Tap “Refresh” for live quotes and LIT analysis.")
-    val marketsAnalysing get() = t("هنوز سری داده‌ای برای این نماد دریافت نشده؛ بعد از به‌روزرسانی، تحلیل LIT اینجا ظاهر می‌شود.", "No series fetched for this symbol yet; LIT analysis appears here after refresh.")
-    val marketEstimated get() = t("برآورد رسمی", "official estimate")
-    val marketUsdtPanel get() = t("تتر در TradingView نماد استاندارد تومانی ندارد؛ قیمت زندهٔ بازار/برآورد رسمی در کارت بالا نمایش داده می‌شود.", "Tether has no standard Toman symbol on TradingView; the live/free-market or labelled official price stays in the card above.")
-    // TradingView + Google auto-login (v5.3.1)
-    val tvTitle get() = t("چارت لایو تریدینگ‌ویو", "Live TradingView chart")
-    val tvNoLoginNote get() = t("ورود با گوگلِ شما — جلسهٔ تریدینگ‌ویو با یک لمس به حساب گوگل متصلِ سایویس وصل می‌شود و باقی می‌ماند.", "Sign in with your Google — TradingView session links to the SAYVIS Google account with one tap and persists.")
-    val tvAutoLogin get() = t("اتصال خودکار تریدینگ‌ویو با گوگل", "Auto-connect TradingView with Google")
-    val tvAutoLoginOn get() = t("ورود خودکار تریدینگ‌ویو فعال است — با گوگل شما وارد می‌شود ✅", "TradingView auto-login is on — signing in with your Google ✅")
-    val tvAutoLoginOff get() = t("ورود خودکار خاموش — چارت بدون لاگین نمایش داده می‌شود", "Auto-login off — chart shows without sign-in")
-    val tvNeedGoogle get() = t("برای اتصال خودکار، ابتدا در «مرکز اتصال» با گوگل وارد شوید.", "To auto-connect, first sign in with Google in Connect Centre.")
-    val tvOpenFull get() = t("بازکردن تریدینگ‌ویو در مرورگر", "Open full TradingView in browser")
-    val tvGoogleBanner get() = t("چارت با حساب گوگل شما خودکار لاگین می‌شود؛ اندیکاتورها و واچ‌لیست ذخیره می‌ماند.", "Chart auto-logs in with your Google; indicators & watchlist stay saved.")
-    fun litPlan(entry: Double, sl: Double, tp1: Double, tp2: Double, tp3: Double): String {
-        val template = t(
-            "نقشهٔ معامله: ورود %s | حد ضرر %s | اهداف: %s / %s / %s — ریسک به ریوارد حداقل ۱:۳",
-            "Trade plan: entry %s | stop %s | targets %s / %s / %s — risk:reward floor 1:3"
-        )
-        return String.format(
-            template,
-            fmtNum(entry), fmtNum(sl), fmtNum(tp1), fmtNum(tp2), fmtNum(tp3)
-        )
-    }
-    val litRiskNote get() = t(
-        "🧠 هوش سایویس با بک‌تست و آموزش‌ها بهترین معامله با بیشترین بازدهی و RR≥۱:۳ را پیدا می‌کند و با تأیید شما — در حالت «اجرای زنده روی حساب واقعی» — مستقیم وارد می‌شود. Kill Switch و سقف زیان روزانه برای مدیریت ریسک فعال می‌مانند.",
-        "🧠 SAYVIS AI learns from trainings & backtests, finds the trade with the highest yield (RR≥1:3) and — in “Live on REAL account” mode — enters directly on your confirmation. Kill Switch and daily loss cap stay active for risk control."
-    )
-    val litRiskNotePaper get() = t(
-        "حالت فعلی «شبیه‌سازی کاغذی» است: نقشهٔ LIT بدون ارسال سفارش واقعی تمرین می‌شود. برای ورود واقعی، در «درگاه معاملاتی» سطح را به «اجرای زنده روی حساب واقعی» بگذارید و با هوش مصنوعی بک‌تست‌شده وارد شوید.",
-        "Current mode is paper simulation: LIT plans are practised without routing a real order. To trade live, set the level to “Live on REAL account” in the Trading Gateway and enter with the backtested AI."
-    )
-    val litAutoToggle get() = t("ترید خودکار LIT (هوشمند — بیشترین بازدهی)", "LIT auto-trade (smart — highest yield)")
-    val litExecute get() = t("اجرای نقشهٔ LIT", "Execute the LIT plan")
-    val litAutoFindBest get() = t("هوش مصنوعی بهترین ورود را پیدا و اجرا کند (بیشترین سود)", "Let AI find & execute the best entry (highest return)")
-    val litBestPickNote get() = t("انتخاب هوشمند: بالاترین RR و همگرایی تایم‌فریم‌ها", "Smart pick: highest RR + timeframe confluence")
-    fun litTuningLabel(atr: Double, rsiHigh: Double, rsiLow: Double, targets: List<Double>): String {
-        val ladder = targets.joinToString("/") { "%.1f".format(it) }
-        return t(
-            "🧬 تیونینگ موتور: ATR×%s | RSI %s/%s | اهداف %s (کف ۱:۳)",
-            "🧬 Engine tuning: ATR×%s | RSI %s/%s | targets %s (floor 1:3)"
-        ).let { tpl ->
-            String.format(
-                tpl,
-                "%.1f".format(atr), "%.0f".format(rsiHigh), "%.0f".format(rsiLow), ladder
-            )
-        }
-    }
-    val litTuningScan get() = t("ارتقای خودکار از گیت‌هاب (اسکن استراتژی‌ها)", "Auto-evolve from GitHub (scan strategies)")
-    val litTuningScanning get() = t("در حال یادگیری از گیت‌هاب…", "Learning from GitHub…")
 
     // Linked accounts (Instagram + Gmail-login sites)
     val sectionLinked get() = t("حساب‌های متصل", "Linked accounts")
@@ -320,12 +259,12 @@ class SayvisStrings(val fa: Boolean) {
     val agentRun get() = t("اجرای ایجنت", "Run agent")
     val agentRunning get() = t("ایجنت در حال کار…", "Agent working…")
     val agentEmpty get() = t(
-        "مثال: «قیمت لحظه‌ای طلا و دلیل رشد آن» یا «ایمیل‌های اخیرم». در دستیار هم با «ایجنت: …» کار می‌کند.",
-        "e.g. “current gold price and why it is rising” or “my recent emails”. In the assistant too: “agent: …”."
+        "مثال: «آخرین پژوهش‌ها دربارهٔ انرژی پاک» یا «ایمیل‌های اخیرم». در دستیار هم با «ایجنت: …» کار می‌کند.",
+        "e.g. “recent research on clean energy” or “my recent emails”. In the assistant too: “agent: …”."
     )
     val saved get() = t("ذخیره شد", "Saved")
-    val vaultHardware get() = t("کلیدها در تراشهٔ امن دستگاه رمزنگاری شده‌اند", "Keys are encrypted inside the device secure hardware")
-    val vaultSoftware get() = t("هشدار: تراشهٔ امن در دسترس نیست؛ کلیدها فقط مبهم‌سازی شده‌اند", "Warning: secure hardware unavailable — keys are obfuscated only")
+    val vaultHardware get() = t("وضعیت حفاظت سخت‌افزاری و همهٔ کلیدهای ذخیره‌شده مستقلاً تأیید نشده است.", "Hardware protection and all stored keys have not been independently verified.")
+    val vaultSoftware get() = t("هشدار: ممکن است به‌جای رمزگذاری از مبهم‌سازی برگشت‌پذیر استفاده شده باشد.", "Warning: reversible obfuscation may have been used instead of encryption.")
     val aiActive get() = t("هوش مصنوعی فعال است", "AI is active")
     val aiInactive get() = t("هوش مصنوعی غیرفعال است", "AI is inactive")
     val apiStatusReady get() = t("آمادهٔ ارسال درخواست", "Ready to send requests")
@@ -334,66 +273,9 @@ class SayvisStrings(val fa: Boolean) {
     val offlineMode get() = t("همیشه متصل — هستهٔ حاکم", "Always Online — Sovereign Core")
     val offlineModeHint get() = t("سایویس حالت آفلاین ندارد؛ همیشه متصل است", "SAYVIS has no offline mode — always connected")
 
-    // --------------------------------------------------------------- trading UI
-    val gatewayTitle get() = t("درگاه ترمینال ترید", "Trading Terminal Gateway")
-    val gatewaySubtitle get() =
-        t("اتصال امن سایویس به متاتریدر ۴ و ۵ از طریق پل ارتباطی", "Secure SAYVIS link to MetaTrader 4/5 through a bridge")
-    val bridgeKind get() = t("نوع پل ارتباطی", "Bridge type")
-    val terminalVersion get() = t("نسخهٔ ترمینال", "Terminal version")
-    val accountType get() = t("نوع حساب", "Account type")
-    val broker get() = t("نام بروکر", "Broker name")
-    val server get() = t("سرور (مثلاً ICMarkets-Demo)", "Server (e.g. ICMarkets-Demo)")
-    val login get() = t("شمارهٔ حساب (Login)", "Account number (login)")
-    val password get() = t("رمز عبور", "Password")
-    val bridgeToken get() = t("توکن پل / حساب", "Bridge / account token")
-    val bridgeUrl get() = t("نشانی پل (REST یا WebSocket)", "Bridge address (REST or WebSocket)")
-    val executionMode get() = t("سطح اجازهٔ اجرا", "Execution permission level")
-    val executionModeHint get() =
-        t("شبیه‌سازی: تمرین بدون ریسک با پول مجازی؛ دمو: ارسال واقعی روی حساب دمو؛ زنده: هوش سایویس با بک‌تست‌ها بهترین ورود با بیشترین بازدهی را پیدا کرده و روی حساب واقعی وارد می‌شود (Kill Switch و سقف زیان فعال می‌ماند)",
-            "Paper: risk-free practice with virtual money; Demo: real routing on a demo account; Live: SAYVIS AI finds the best highest-yield entry via backtests and routes it on your real account (Kill Switch & loss cap stay on)")
-    val maxDailyLoss get() = t("سقف زیان روزانه (دلار)", "Daily loss cap (USD)")
-    val maxLot get() = t("بیشینهٔ حجم هر سفارش (لات)", "Max volume per order (lots)")
-    val autoCloseOnDrawdown get() = t("بستن خودکار در رسیدن به سقف زیان", "Auto-flatten when the loss cap is hit")
+    // Connection labels shared by non-trading screens.
     val connect get() = t("اتصال", "Connect")
     val disconnect get() = t("قطع اتصال", "Disconnect")
-    val connecting get() = t("در حال اتصال…", "Connecting…")
-    val reconnect get() = t("اتصال دوباره", "Reconnect")
-    val testGateway get() = t("آزمون درگاه", "Test gateway")
-    val statusDisconnected get() = t("قطع", "Disconnected")
-    val statusConnecting get() = t("در حال اتصال", "Connecting")
-    val statusConnected get() = t("متصل", "Connected")
-    val statusError get() = t("خطا", "Error")
-    val statusSimulated get() = t("شبیه‌سازی محلی", "Local simulation")
-
-    val accountInfo get() = t("اطلاعات حساب", "Account information")
-    val balance get() = t("موجودی", "Balance")
-    val equity get() = t("ارزش خالص", "Equity")
-    val freeMargin get() = t("مارجین آزاد", "Free margin")
-    val margin get() = t("مارجین درگیر", "Used margin")
-    val leverage get() = t("اهرم", "Leverage")
-    val openPositions get() = t("پوزیشن‌های باز", "Open positions")
-    val noPositions get() = t("پوزیشن باز وجود ندارد", "No open positions")
-    val marketWatch get() = t("دیدبان بازار", "Market watch")
-    val bid get() = t("قیمت فروش", "Bid")
-    val ask get() = t("قیمت خرید", "Buy price")
-    val symbol get() = t("نماد", "Symbol")
-    val volume get() = t("حجم", "Volume")
-    val orderType get() = t("نوع سفارش", "Order type")
-    val buy get() = t("خرید", "Buy")
-    val sell get() = t("فروش", "Sell")
-    val closePosition get() = t("بستن پوزیشن", "Close position")
-    val openOrder get() = t("ثبت سفارش", "Place order")
-    val orderBlockedPaper get() =
-        t("ارسال سفارش مسدود است: سطح اجرا روی «شبیه‌سازی کاغذی» تنظیم شده.",
-            "Order routing blocked: execution level is set to paper simulation.")
-    val orderBlockedLock get() =
-        t("ارسال سفارش مسدود است: قفل اضطراری فعال است.", "Order routing blocked: the emergency lock is engaged.")
-    val liveWarningTitle get() = t("تأیید اجرای زندهٔ هوشمند", "Confirm smart live execution")
-    val liveWarningBody get() =
-        t("اجرای زنده یعنی هوش سایویس با بک‌تست‌ها و آموزش‌ها بهترین معامله با بیشترین بازدهی را پیدا کرده و با پول واقعی وارد می‌شود. خطا برگشت‌ناپذیر است اما Kill Switch، سقف زیان روزانه و حد ضررِ RR≥۱:۳ از سرمایه محافظت می‌کنند — این سطح فقط با تأیید صریح شما و ثبت در ممیزی فعال می‌ماند.",
-            "Live execution means SAYVIS AI — trained on your lessons & backtests — finds the trade with the highest yield and enters with real money. Mistakes are irreversible, but the Kill Switch, daily loss cap and RR≥1:3 stop-loss protect capital — this level stays on only after your explicit confirmation and an audit entry.")
-    val iUnderstand get() = t("می‌فهمم و تأیید می‌کنم", "I understand and confirm")
-    val gatewayHowTo get() = t("چطور متصل شوم؟", "How do I connect?")
 
     // --------------------------------------------------------------- scripting
     val scriptsTitle get() = t("اسکریپت و خودکارسازی", "Scripts & Automation")
@@ -475,8 +357,8 @@ class SayvisStrings(val fa: Boolean) {
     val reset get() = t("بازنشانی", "Reset")
     val resetAll get() = t("بازنشانی همهٔ تنظیمات", "Reset all settings")
     val resetAllWarning get() =
-        t("همهٔ تنظیمات، کلیدهای API و پروفایل معاملاتی پاک می‌شوند. گزارش ممیزی حفظ می‌ماند.",
-            "All settings, API keys and the trading profile will be cleared. The audit log is kept.")
+        t("تنظیمات و کلیدهای API سایویس پاک می‌شوند. داده‌های پروژهٔ جداشده و گزارش ممیزی حفظ می‌شوند.",
+            "SAYVIS settings and API keys will be cleared. Separated-project data and the audit log are kept.")
     val loading get() = t("در حال بارگذاری…", "Loading…")
     val translating get() = t("در حال ترجمه…", "Translating…")
     val machineTranslated get() = t("ترجمهٔ ماشینی", "machine-translated")
@@ -648,7 +530,7 @@ class SayvisStrings(val fa: Boolean) {
     )
     val connectManualLink get() = t("پیوند دستی اکانت", "Link manually")
 
-    // ---- v5.0.0 assistant brain / device accounts / MTF / sports / manager ----
+    // ---- v5.0.0 assistant brain / device accounts / sports / manager ----
     val assistantBrainLabel get() = t("ایجنت/مغز دستیار", "Assistant agent / brain")
     val brainAuto get() = t("خودکار", "Auto")
     val brainActive get() = t("مغز فعال:", "Active brain:")
@@ -658,17 +540,6 @@ class SayvisStrings(val fa: Boolean) {
         "Accounts signed in with Google on this phone; one tap adopts one as the SAYVIS identity."
     )
     val connectLinkBtn get() = t("به‌کارگیری", "Use this one")
-    val mtfTitle get() = t("نقشهٔ مولتی‌تایم‌فریم و نقطهٔ ورود", "Multi-timeframe map & entry hunt")
-    val mtfHint get() = t(
-        "چارت در تایم‌فریم‌های ۱۵دقیقه/۱ساعته/۴ساعته/روزانه بررسی می‌شود؛ با همگرایی حداقل دو تایم‌فریم (و مخالفت‌نکردن تایم‌فریم سنگین) نقطهٔ ورود با کف سخت RR≥1:3 پیشنهاد می‌شود.",
-        "The chart is examined on 15m/1h/4h/1d; an entry (hard RR≥1:3 floor) needs ≥2 agreeing timeframes and no heavy-TF opposition."
-    )
-    val mtfScan get() = t("اسکن نقطهٔ ورود", "Scan for entries")
-    val mtfScanning get() = t("در حال بررسی چندتایم‌فریمی…", "Scanning timeframes…")
-    val mtfNoData get() = t("هنوز دادهٔ کافی نیست؛ دوباره تلاش کنید.", "Not enough data yet; try again.")
-    val mtfPlanTitle get() = t("برنامهٔ ورود پیشنهادی", "Proposed entry plan")
-    val mtfAgree get() = t("هم‌نظر:", "Agreeing:")
-    val mtfOppose get() = t("مخالف:", "Opposing:")
     val sportsTitle get() = t("پیشنهاد ورزشی بر اساس سلیقهٔ شما", "Sports picks from your taste")
     val sportsHint get() = t(
         "بر اساس ۱۰۰ جستجوی اخیر شما در سایویس؛ برای استفاده از تاریخچهٔ گوگل خودتان، متن فعالیت اخیر (myactivity.google.com) را بچسبانید — دسترسی مستقیم گوگل برای هیچ اپی وجود ندارد.",
@@ -696,8 +567,6 @@ class SayvisStrings(val fa: Boolean) {
     val managerInstaAdd get() = t("تحلیل و افزودن", "Analyse & add")
     val managerEmpty get() = t("دفترچه خالی است؛ اسکن بزنید.", "The directory is empty; run a scan.")
     val brainKindChipsLabel get() = t("کدام ایجنت پاسخ دهد؟", "Which agent answers?")
-
-    private fun fmtNum(v: Double): String = if (v >= 1000.0) "%.1f".format(v) else "%.4f".format(v)
 
     companion object {
         val English = SayvisStrings(false)
